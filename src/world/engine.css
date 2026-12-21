@@ -1,24 +1,152 @@
-.ew .ee-body{padding-block:clamp(24px,4vw,60px) 70px;overflow-wrap:anywhere;color:#101638}
-.ew .ee-body h1{font-size:clamp(38px,5.5vw,80px);line-height:.99;letter-spacing:-.058em;margin:18px 0;font-weight:760;max-width:16ch}
-.ew .ee-body h2{font-size:clamp(25px,3vw,36px);line-height:1.08;letter-spacing:-.045em;font-weight:710}
-.ew .ee-body :where(p,small){max-width:60ch;line-height:1.48;color:#434e6b}
-.ew .ee-body p svg{display:inline;vertical-align:middle}
-.ew .ee-welcome{padding:clamp(22px,5vw,72px);border-radius:28px;background:linear-gradient(100deg,#e4edff,#fff5db)}
-.ew .ee-welcome .ew-row{margin-top:24px;justify-content:flex-start}
-.ew .ee-note{background:#fff3d7;color:#51360d;margin:18px 0;padding:15px;border-radius:15px;display:flex;align-items:flex-start;gap:12px;font-size:15px;line-height:1.5}
-.ew .ee-note svg{flex-shrink:0}
-.ew .ee-error{background:#ffeade;color:#821a02}
-.ew .ee-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px;margin:18px 0}
-.ew .ee-card,.ew .ee-card form{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;min-width:0;border-radius:22px;padding:clamp(20px,2.5vw,32px);border:1px solid #dfe3ee;background:white}
-.ew .ee-card form{padding:14px 0 0;border:0;border-top:1px solid #dfe3ee;border-radius:0}
-.ew .ee-card label{font-size:14px;font-weight:680}
-.ew .ee-card :is(input,select){display:block;width:100%;min-width:0;max-width:100%;font:inherit;font-weight:500;font-size:16px;min-height:44px;padding:11px;margin-top:6px;border-radius:12px;border:1px solid #c1c9da;background:white}
-.ew .ee-card summary{cursor:pointer;font-weight:700;color:#1145d4;padding:10px 0}
-.ew .ee-tabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:20px 0}
-.ew .ee-tabs button{border-radius:100px;padding:10px 16px;font-weight:720;min-height:44px}
-.ew .ee-tabs button[aria-pressed=true]{background:#1145d4;color:white}
-.ew .ee-body :disabled{opacity:.55;cursor:default}
-.ew .ee-body :is(button,a,input,select,summary):focus-visible{outline:3px solid #bd6300;outline-offset:3px}
-.ew .ee-body #ee-scanner{max-width:440px;min-width:0}
-.ew .ee-body #ee-scanner video{max-width:100%}
-@media(max-width:740px){.ew .ee-columns{grid-template-columns:minmax(0,1fr)}.ew .ee-body .ew-row{flex-wrap:wrap}.ew .ee-card .ew-line{white-space:normal}.ew .ee-tabs button{font-size:14px;padding:9px 12px}}
+.ew .ee-body {
+  padding-block: clamp(24px, 4vw, 60px) 70px;
+  overflow-wrap: anywhere;
+  color: #101638;
+}
+.ew .ee-body h1 {
+  font-size: clamp(38px, 5.5vw, 80px);
+  line-height: 0.99;
+  letter-spacing: -0.058em;
+  margin: 18px 0;
+  font-weight: 760;
+  max-width: 16ch;
+}
+.ew .ee-body h2 {
+  font-size: clamp(25px, 3vw, 36px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  font-weight: 710;
+}
+.ew .ee-body :where(p, small) {
+  max-width: 60ch;
+  line-height: 1.48;
+  color: #434e6b;
+}
+.ew .ee-body p svg {
+  display: inline;
+  vertical-align: middle;
+}
+.ew .ee-welcome {
+  padding: clamp(22px, 5vw, 72px);
+  border-radius: 28px;
+  background: linear-gradient(100deg, #e4edff, #fff5db);
+}
+.ew .ee-welcome .ew-row {
+  margin-top: 24px;
+  justify-content: flex-start;
+}
+.ew .ee-note {
+  background: #fff3d7;
+  color: #51360d;
+  margin: 18px 0;
+  padding: 15px;
+  border-radius: 15px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.ew .ee-note svg {
+  flex-shrink: 0;
+}
+.ew .ee-error {
+  background: #ffeade;
+  color: #821a02;
+}
+.ew .ee-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+  margin: 18px 0;
+}
+.ew .ee-card,
+.ew .ee-card form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  min-width: 0;
+  border-radius: 22px;
+  padding: clamp(20px, 2.5vw, 32px);
+  border: 1px solid #dfe3ee;
+  background: white;
+}
+.ew .ee-card form {
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid #dfe3ee;
+  border-radius: 0;
+}
+.ew .ee-card label {
+  font-size: 14px;
+  font-weight: 680;
+}
+.ew .ee-card :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-weight: 500;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 11px;
+  margin-top: 6px;
+  border-radius: 12px;
+  border: 1px solid #c1c9da;
+  background: white;
+}
+.ew .ee-card summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #1145d4;
+  padding: 10px 0;
+}
+.ew .ee-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.ew .ee-tabs button {
+  border-radius: 100px;
+  padding: 10px 16px;
+  font-weight: 720;
+  min-height: 44px;
+}
+.ew .ee-tabs button[aria-pressed='true'] {
+  background: #1145d4;
+  color: white;
+}
+.ew .ee-body :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ew .ee-body :is(button, a, input, select, summary):focus-visible {
+  outline: 3px solid #bd6300;
+  outline-offset: 3px;
+}
+.ew .ee-body #ee-scanner {
+  max-width: 440px;
+  min-width: 0;
+}
+.ew .ee-body #ee-scanner video {
+  max-width: 100%;
+}
+@media (max-width: 740px) {
+  .ew .ee-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ew .ee-body .ew-row {
+    flex-wrap: wrap;
+  }
+  .ew .ee-card .ew-line {
+    white-space: normal;
+  }
+  .ew .ee-tabs button {
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+}
