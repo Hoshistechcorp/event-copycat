@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { registerAgentTools } from './AgentBridge'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   ArrowRight,
@@ -61,11 +62,13 @@ const roles = [
   ['promoter', 'Promote events', 'promote'],
   ['door', 'Check in guests', 'door'],
 ]
+const Agents = lazy(() => import('./Agents'))
 const pages = [
   ['Find events', 'discover'],
   ['My tickets', 'tickets'],
   ['AuraLink & RSVPs', 'aura'],
   ['Private events', 'private'],
+  ['AI agents', 'agents'],
   ['Welcome videos', 'tours'],
   ['Venues & experiences', 'venues'],
   ['Plan an event', 'create'],
@@ -119,14 +122,44 @@ function get(key: string): PreviewStore {
 }
 export default function World() {
   const { user, session, loading } = useAuth()
+  const [tools, setTools] = useState<number | null>(null)
+  useEffect(() => {
+    let active = true
+    let registration: ReturnType<typeof registerAgentTools> | undefined
+    // Defer one tick to avoid double registration during strict-mode mounts.
+    void Promise.resolve()
+      .then(() => {
+        if (!active) return
+        registration = registerAgentTools(window)
+        return registration.ready
+      })
+      .then((n) => {
+        if (active) setTools(n ?? 0)
+      })
+      .catch(() => {
+        if (active) setTools(0)
+      })
+    return () => {
+      active = false
+      registration?.dispose()
+    }
+  }, [])
   const scope = 'ibloov.world.3.' + (user?.id || 'visitor')
   return loading ? (
     <div className="ew-loader">Opening iBloov…</div>
   ) : (
-    <Shell key={scope} scope={scope} session={session} />
+    <Shell tools={tools} key={scope} scope={scope} session={session} />
   )
 }
-function Shell({ scope, session }: { scope: string; session: KiaContext['session'] }) {
+function Shell({
+  tools,
+  scope,
+  session,
+}: {
+  tools: number | null
+  scope: string
+  session: KiaContext['session']
+}) {
   const [store, set] = useState<PreviewStore>(() => get(scope)),
     [error, err] = useState(false),
     [menu, open] = useState(false),
@@ -244,6 +277,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
   const render = () => {
     if (page === 'home' || page === 'discover')
       return <Discover ctx={{ ...ctx, obstructed: menu || help }} />
+    if (page === 'agents') return <Agents key={hash} ctx={ctx} tools={tools} />
     if (page === 'private') return <PrivateEvents ctx={ctx} />
     if (page === 'aura') return <AuraLink ctx={ctx} />
     if (page === 'tours') return <Tours ctx={ctx} />
@@ -339,6 +373,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
               ['Host', 'host'],
               ['Sponsors', 'sponsors'],
               ['Promote', 'promote'],
+              ['AI agents', 'agents'],
             ].map(([name, p]) => (
               <button
                 key={p}
@@ -350,6 +385,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
                       host: ['host', 'create', 'door', 'verification'],
                       sponsors: ['offers', 'agency', 'brands', 'sponsors', 'sponsor-studio'],
                       promote: ['promote', 'performance'],
+                      agents: ['agents'],
                     } as Record<string, string[]>
                   )[p].includes(page)
                     ? 'page'
@@ -451,7 +487,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
       )}
       {error && <p role="alert">Storage is full. Recent changes may be lost when you leave.</p>}
       <main id="content" tabIndex={-1}>
-        {page !== 'home' && page !== 'tours' && (
+        {page !== 'home' && page !== 'agents' && page !== 'tours' && (
           <div className="ew-strip">
             <div className="ew-shell ew-row">
               <button onClick={() => go('/world/guide')}>
@@ -528,6 +564,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
             <Link to="/world/guide">Read Me & phase reports ↗</Link>
           </div>
           <div className="ew-footlinks">
+            <Link to="/world/agents">AI agents ↗</Link>
             {roles.map(([r, n, p]) => (
               <button
                 key={r}

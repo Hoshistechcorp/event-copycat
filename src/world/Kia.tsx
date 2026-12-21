@@ -365,6 +365,10 @@ export function GuideChat({
                     <Play size={15} />
                     Quick tour · 0:29
                   </button>
+                  <button onClick={() => ctx.go('/world/agents')}>
+                    <Code2 size={15} />
+                    AI agents
+                  </button>
                   <button onClick={() => ctx.go('/world/guide')}>
                     <BookOpen size={15} />
                     Guide
@@ -504,7 +508,7 @@ export function EngineerGuide({ ctx }: { ctx: KiaContext }) {
     ],
     [
       'Test the MCP tools',
-      'Run the client tests in server/mcp. Try find_events, draft_event and open_guide on sample data. Check that prices, access and availability still come from the event service.',
+      'Run npm test in server/mcp. Verify seven MCP tools and both paths with agent_paths. Review a sample venue and private gathering. Six of these tools also work in supported browsers.',
     ],
     [
       'Review permissions',
@@ -523,6 +527,11 @@ export function EngineerGuide({ ctx }: { ctx: KiaContext }) {
         Kia · Engineering
       </p>
       <h2>Integration guide</h2>
+      <div>
+        <button className="ew-primary" onClick={() => ctx.go('/world/agents')}>
+          Try AI agents & get MCP <ArrowUpRight size={16} />
+        </button>
+      </div>
       <p>
         {base ? 'Kia origin configured. Verify with a signed-in request.' : 'Kia is using the local guide.'}{' '}
         MCP is a separate client connection. The checklist saves on this device.

@@ -17,6 +17,7 @@ import {
 import { creatorProof } from './CreatorCore'
 import { localDate, money, uid } from './data'
 import type { KiaContext, PreviewEvent } from './KiaContext'
+import { currencyStep, withAgentTransfer, type Suggestion } from './AgentTransfer'
 import { categories as themes } from './PlanHelpers'
 import { initial, categories, prefs, verified } from './MarketCore'
 import type { Identity, MarketState, Listing } from './MarketCore'
@@ -175,8 +176,9 @@ function ProfileForm({ save, city }: { save: (p: Identity) => void; city: string
   )
 }
 
-function NewOffer({ ctx, p, d, save }: { ctx: KiaContext; p: Identity; d: SponsorData; save: Save }) {
-  const [city, pick] = useState(ctx.city),
+type OfferSuggestion = Suggestion<'draft_sponsor_offer'>
+function NewOffer({ ctx, p, d, save, agent }: { ctx: KiaContext; p: Identity; d: SponsorData; save: Save; agent?: OfferSuggestion }) {
+  const [city, pick] = useState(agent?.city || ctx.city),
     [error, warn] = useState('')
   const currency = ctx.lookup(city)[2]
   return (
@@ -215,6 +217,11 @@ function NewOffer({ ctx, p, d, save }: { ctx: KiaContext; p: Identity; d: Sponso
     >
       <Mark p={p} />
       <h3>Publish an offer</h3>
+      {agent && (
+        <p className="ew-alert" role="status">
+          Agent suggestion · Check the sponsor profile, city, value and audience. Edit the offer and add your terms before publishing.
+        </p>
+      )}
       <label>
         Offer title
         <input name="title" required maxLength={75} placeholder="Festival fund + 100 drinks" />
@@ -231,7 +238,7 @@ function NewOffer({ ctx, p, d, save }: { ctx: KiaContext; p: Identity; d: Sponso
       <div className="ew-pair">
         <label>
           Offer type
-          <select name="kind">
+          <select name="kind" defaultValue={agent?.kind}>
             {formats.map((k) => (
               <option key={k}>{k}</option>
             ))}
@@ -269,13 +276,14 @@ function NewOffer({ ctx, p, d, save }: { ctx: KiaContext; p: Identity; d: Sponso
             type="number"
             required
             name="value"
-            min={currency === 'JPY' ? 1 : 0.01}
-            step={currency === 'JPY' ? 1 : 0.01}
+            defaultValue={agent?.currency === currency ? agent.value : undefined}
+            min={currencyStep(currency)}
+            step={currencyStep(currency)}
           />
         </label>
         <label>
           Minimum audience
-          <input type="number" min={1} defaultValue={50} max={1000000} required name="min" />
+          <input type="number" min={1} defaultValue={agent?.audience ?? 50} max={1000000} required name="min" />
         </label>
       </div>
       <fieldset>
@@ -614,7 +622,9 @@ function Tile({
   )
 }
 
-export default function SponsorHub({ ctx }: { ctx: KiaContext }) {
+const ReviewedSponsorHub = withAgentTransfer('draft_sponsor_offer', SponsorHub)
+export default ReviewedSponsorHub
+function SponsorHub({ ctx, agent }: { ctx: KiaContext; agent?: OfferSuggestion }) {
   const { store } = ctx,
     m = store.market || initial,
     d = sponsors(store.sponsorship),
@@ -629,7 +639,10 @@ export default function SponsorHub({ ctx }: { ctx: KiaContext }) {
     ? ctx.events.find((x) => x.id === ctx.q.get('id'))
     : choices.find((v) => v.id === ctx.event?.id && v.city === ctx.city) ||
       choices.find((v) => v.city === ctx.city)
-  const [tab, switchTo] = useState(ctx.q.get('view') === 'requests' ? 'requests' : 'catalogue')
+  const [pending, setPending] = useState(brand ? agent : undefined)
+  const [tab, switchTo] = useState(
+    pending && approved(d, actor) ? 'new' : ctx.q.get('view') === 'requests' ? 'requests' : 'catalogue',
+  )
   const [filter, setFilter] = useState(''),
     [who, open] = useState(''),
     [oid, choose] = useState('')
@@ -809,8 +822,11 @@ export default function SponsorHub({ ctx }: { ctx: KiaContext }) {
             view('catalogue', 'Review requested. Try the sample reviewer below.')
           }}
         />
-      ) : brand && tab === 'new' ? (
-        <NewOffer ctx={ctx} p={actor} d={d} save={save} />
+      ) : brand && tab === 'new' && hasProfile ? (
+        <NewOffer ctx={ctx} p={actor} d={d} agent={pending} save={(s, msg) => {
+          save(s, msg)
+          setPending(undefined)
+        }} />
       ) : requestForm && sponsor && selected && e ? (
         <div className="sp-columns">
           <section className="ew-panel ew-stack">
@@ -894,13 +910,18 @@ export default function SponsorHub({ ctx }: { ctx: KiaContext }) {
           {brand ? (
             <div className="sp-config ew-panel ew-form">
               {chooser}
+              {pending && (
+                <p className="ew-alert" role="status">
+                  Agent suggestion ready. Choose an approved profile to review your offer.
+                </p>
+              )}
               <button className="ew-line" onClick={() => view('profile')}>
                 <CirclePlus size={17} />
                 Create sponsor profile
               </button>
               {hasProfile ? (
                 <button className="ew-primary" onClick={() => view('new')}>
-                  Create offer <ArrowRight size={17} />
+                  {pending ? 'Review suggested offer' : 'Create offer'} <ArrowRight size={17} />
                 </button>
               ) : actor.review ? (
                 <button

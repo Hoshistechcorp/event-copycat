@@ -53,6 +53,15 @@ export const reports = [
     'Check each task on a phone, keyboard and desktop. Record failures before rollout.',
     'guide',
   ],
+  [
+    'AI agents for people and businesses',
+    'US 121–140',
+    'Choose Personal and plan a private dinner. Switch to Business, prepare a venue listing, then review its details before saving.',
+    'Six browser tools, an MCP connector and a server integration kit. The form works without an agent. Preview listings are examples.',
+    'Connect a verified Events service to use account tools. Payments, external delivery, AuraLink consent and sponsor scoring need operator checks.',
+    'Verify every total, expiry, revocation and action receipt. Check that a declined purchase releases its hold.',
+    'agents',
+  ],
 ]
 export const topics = [
   [

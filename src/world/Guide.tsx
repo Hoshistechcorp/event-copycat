@@ -31,6 +31,10 @@ export function Guide({ ctx }: { ctx: KiaContext }) {
           <Code2 size={16} />
           Engineer guide
         </button>
+        <button className="ew-line" onClick={() => ctx.go('/world/agents')}>
+          <Code2 size={16} />
+          AI agents
+        </button>
       </div>
       <div className="ew-row wrap">
         <p>Choose a role above to see its shortcuts.</p>
@@ -87,8 +91,15 @@ export function Guide({ ctx }: { ctx: KiaContext }) {
         </div>
       </div>
       <h3>Build reports</h3>
-      <p>Local preview · {seen.length} of 6 phases reviewed by you. Ticks track your own walkthrough.</p>
-      <progress style={{ width: '100%', accentColor: '#1145d4' }} max={6} value={seen.length} />
+      <p>
+        Local preview · {seen.length} of {reports.length} phases reviewed by you. Ticks track your own
+        walkthrough.
+      </p>
+      <progress
+        style={{ width: '100%', accentColor: '#1145d4' }}
+        max={reports.length}
+        value={seen.length}
+      />
       {reports.map(([title, id, task, work, limits, measure, p], i) => (
         <details key={title} className="ew-panel ew-report">
           <summary>

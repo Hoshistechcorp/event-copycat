@@ -1,0 +1,184 @@
+.ew .ad-settings {
+  scroll-margin-top: 105px;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-bottom: 1rem;
+}
+.ew .ad-settings summary {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  font: 700 clamp(22px, 2.1vw, 32px) / 1.2 var(--headline);
+  letter-spacing: -0.035em;
+}
+.ew .ad-settings summary::-webkit-details-marker {
+  display: none;
+}
+.ew .ad-settings summary:after {
+  content: '+';
+  margin-left: auto;
+}
+.ew .ad-settings details[open] > summary:after,
+.ew .ad-settings[open] > summary:after {
+  content: '−';
+}
+.ew .ad-settings summary svg {
+  flex: none;
+  color: var(--b);
+}
+.ew .ad-settings p,
+.ew .ad-settings small {
+  font-size: 16px;
+  color: var(--t);
+}
+.ew .ad-settings p {
+  margin: 0;
+}
+.ew .ad-settings > p,
+.ew .ad-settings > section,
+.ew .ad-section > :not(summary) {
+  margin-top: 14px;
+}
+.ew .ad-section {
+  border-top: 1px solid var(--hair);
+  padding-block: 6px;
+}
+.ew .ad-section summary {
+  font-size: 21px;
+}
+.ew .ad-settings fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ew .ad-settings legend {
+  font-weight: 700;
+  padding-bottom: 0.5rem;
+}
+.ew .ad-stack,
+.ew .ad-grid,
+.ew .ad-card,
+.ew .ad-settings label,
+.ew .ad-data {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ew .ad-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  max-width: 800px;
+}
+.ew .ad-settings label {
+  font-weight: 650;
+  gap: 6px;
+}
+.ew .ad-wide {
+  grid-column: 1/-1;
+}
+.ew .ad-row,
+.ew .ad-settings .ad-check,
+.ew .ad-settings button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ew .ad-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ew .ad-settings .ad-check {
+  min-height: 42px;
+}
+.ew .ad-check input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  accent-color: var(--b);
+  margin: 0;
+}
+.ew .ad-settings button {
+  background: white;
+  border-radius: 30px;
+  border: 1px solid #b6bfd6;
+  padding: 10px 19px;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  justify-content: center;
+}
+.ew .ad-settings button:hover {
+  border-color: var(--b);
+  color: var(--b);
+}
+.ew .ad-settings button.ad-primary {
+  background: var(--b);
+  color: #fff;
+  border-color: var(--b);
+}
+.ew .ad-settings button.ad-primary:hover {
+  background: var(--i);
+}
+.ew .ad-card {
+  background: white;
+  border: 1px solid var(--hair);
+  border-radius: 20px;
+  padding: clamp(15px, 2.2vw, 30px);
+}
+.ew .ad-secret {
+  background: #e6eeff;
+}
+.ew .ad-policy {
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.ew .ad-data {
+  margin: 0;
+  gap: 7px;
+  line-height: 1.4;
+}
+.ew .ad-data > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 25%) minmax(0, 1fr);
+  gap: 8px;
+}
+.ew .ad-data dd {
+  margin: 0;
+  font-weight: 650;
+}
+.ew .ad-data dt {
+  color: var(--t);
+}
+.ew .ad-link {
+  color: var(--b);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 700;
+}
+.ew .ad-settings [role='alert'] {
+  color: #9f2516;
+}
+.ew .ad-feedback {
+  scroll-margin-top: 110px;
+}
+.ew .ad-feedback [role='status']:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  .ew .ad-grid,
+  .ew .ad-data > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ew .ad-data dd {
+    padding-left: 0.4rem;
+  }
+  .ew .ad-row button {
+    flex: 1 1 auto;
+  }
+}

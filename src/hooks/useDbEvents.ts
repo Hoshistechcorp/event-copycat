@@ -6,6 +6,7 @@ function mapDbToEventItem(db: any): EventItem & {
   event_format?: string;
   online_url?: string | null;
   visibility?: string;
+  status?: string;
   requires_rsvp?: boolean;
   is_paid?: boolean;
   currency?: string;
@@ -69,6 +70,7 @@ function mapDbToEventItem(db: any): EventItem & {
     event_format: db.event_format,
     online_url: db.online_url,
     visibility: db.visibility,
+    status: db.status,
     requires_rsvp: db.requires_rsvp,
     is_paid: db.is_paid,
     currency,

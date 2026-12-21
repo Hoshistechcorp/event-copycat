@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, CalendarCheck, Sparkles } from 'lucide-react'
 import { uid, atLocation, money, localDate } from './data'
 import { getSpaces, venueBudget } from './SpaceHelpers'
 import { proposedPlan, quantity, categories } from './PlanHelpers'
+import { withAgentTransfer, type Suggestion } from './AgentTransfer'
 import type { Draft, PlanningContext } from './PlanningTypes'
 
 import { PromotionFields } from './Promote'
@@ -20,10 +21,12 @@ const links = [
   ['During', 'Event room', 'room'],
   ['After', 'Reviews & next event', 'after'],
 ]
-export default function Create({ ctx }: { ctx: PlanningContext }) {
+const ReviewedCreate = withAgentTransfer('draft_event', Create)
+export default ReviewedCreate
+function Create({ ctx, agent }: { ctx: PlanningContext; agent?: Suggestion<'draft_event'> }) {
   const { event: e, all, store, go, city, update, selectEvent } = ctx
   const proposalId = ctx.page === 'create' ? ctx.q.get('proposal') : null
-  const [proposal] = useState(() => proposedPlan(store.kiaDraft, proposalId, ctx.cityNames))
+  const [proposal] = useState(() => agent || proposedPlan(store.kiaDraft, proposalId, ctx.cityNames))
   const [step, next] = useState(0),
     [warning, warn] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -87,7 +90,7 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
       </div>
     )
   const differentDraft = !!store.draft && (newPlan || savedId !== store.draft.draftId)
-  const consume = proposal && proposalId === store.kiaDraft?.proposalId ? { kiaDraft: null } : {}
+  const consume = !agent && proposal && proposalId === store.kiaDraft?.proposalId ? { kiaDraft: null } : {}
   const saveDraft = (browse: boolean) => {
     if (
       differentDraft &&
@@ -380,7 +383,7 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
         <div className="ew-alert ew-stack" role="status">
           <strong className="ew-row">
             <Sparkles size={18} aria-hidden />
-            Kia’s suggested plan
+            {agent ? 'Agent suggestion · Edit before saving' : 'Kia’s suggested plan'}
           </strong>
           <p>
             {d.city} · {d.capacity} guests ·{' '}

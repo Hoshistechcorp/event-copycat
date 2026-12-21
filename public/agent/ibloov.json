@@ -1,0 +1,289 @@
+{
+  "manifest": "/.well-known/ibloov-agent.json",
+  "tools": [
+    {
+      "name": "find_events",
+      "description": "Find upcoming public samples by city and optional title or category. Availability is illustrative. No reservations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Choose one city from London, Lagos, Dubai, New York, Tokyo, Rio de Janeiro, Sydney."
+          },
+          "query": {
+            "type": "string",
+            "description": "Title or category keywords only.",
+            "maxLength": 80,
+            "default": ""
+          },
+          "seats": {
+            "type": "integer",
+            "description": "Minimum seats requested together.",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 1
+          },
+          "freeOnly": {
+            "type": "boolean",
+            "description": "Only include events with free admission.",
+            "default": false
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "draft_event",
+      "description": "Prepare a public event proposal for review. No saving, invitations or publication.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Short public title without personal names or contact details.",
+            "minLength": 1,
+            "maxLength": 88
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "City name only. Do not include an address, contact or invite."
+          },
+          "capacity": {
+            "type": "integer",
+            "description": "Maximum guests.",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "budget": {
+            "type": "number",
+            "description": "Total in major units. Zero means unspecified.",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "default": 0
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "Three-letter ISO currency for this city. Never convert prices."
+          },
+          "category": {
+            "type": "string",
+            "description": "Event type.",
+            "enum": [
+              "Music",
+              "Arts",
+              "Food",
+              "Social",
+              "Sport",
+              "Business",
+              "Other"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "city",
+          "capacity",
+          "currency",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agent_paths",
+      "description": "Suggest where to start in iBloov Events. Returns links only and does not access accounts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "audience": {
+            "type": "string",
+            "description": "Choose the person or business journey.",
+            "enum": [
+              "personal",
+              "business"
+            ]
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plan_private_event",
+      "description": "Plan an invitation-only gathering. Never provide names, contacts, private venues or guest lists. No invitations are created.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "City name only. Do not include an address, contact or invite."
+          },
+          "guests": {
+            "type": "integer",
+            "description": "Expected guests.",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "occasion": {
+            "type": "string",
+            "description": "Occasion type.",
+            "enum": [
+              "Birthday",
+              "Dinner",
+              "Meetup",
+              "Other"
+            ]
+          }
+        },
+        "required": [
+          "city",
+          "guests",
+          "occasion"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "draft_venue",
+      "description": "Prepare a venue or experience listing for owner review. No publication or booking.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "City name only. Do not include an address, contact or invite."
+          },
+          "capacity": {
+            "type": "integer",
+            "description": "Maximum guests.",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "rate": {
+            "type": "number",
+            "description": "Rate for one unit in major currency units.",
+            "minimum": 0,
+            "maximum": 999999999
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "Three-letter ISO currency for this city. Never convert prices."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Rate basis.",
+            "enum": [
+              "hour",
+              "day",
+              "guest"
+            ]
+          }
+        },
+        "required": [
+          "city",
+          "capacity",
+          "rate",
+          "currency",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "draft_sponsor_offer",
+      "description": "Prepare a sponsorship proposal for brand review. No outreach, agreements, payments or audience data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "City name only. Do not include an address, contact or invite."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Support offered.",
+            "enum": [
+              "Cash",
+              "Product",
+              "Services",
+              "Media",
+              "Mixed"
+            ]
+          },
+          "audience": {
+            "type": "integer",
+            "description": "Minimum intended attendance.",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "value": {
+            "type": "number",
+            "description": "Positive total offer value in major currency units.",
+            "exclusiveMinimum": 0,
+            "maximum": 10000000000
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "Three-letter ISO currency for this city. Never convert prices."
+          }
+        },
+        "required": [
+          "city",
+          "kind",
+          "audience",
+          "value",
+          "currency"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "examples": [
+    {
+      "name": "agent_paths",
+      "input": {
+        "audience": "business"
+      }
+    },
+    {
+      "name": "plan_private_event",
+      "input": {
+        "city": "London",
+        "occasion": "Dinner",
+        "guests": 12
+      }
+    },
+    {
+      "name": "draft_venue",
+      "input": {
+        "city": "Dubai",
+        "currency": "AED",
+        "rate": 500,
+        "capacity": 70,
+        "unit": "hour"
+      }
+    }
+  ]
+}

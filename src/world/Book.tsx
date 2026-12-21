@@ -10,6 +10,7 @@ import { CreatorBadge } from './Creator'
 import { ReferralNotice } from './Promote'
 import { attributeSale } from './PromoteCore'
 import { Sponsored } from './Market'
+import { PreviewEventData } from './EventSchema'
 function Pass({ ctx, t }: { ctx: PlanningContext; t: PassRecord }) {
   const [show, toggle] = useState(false),
     [to, send] = useState('')
@@ -333,6 +334,9 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
   const price = tier === 'Plus' ? Math.round(e.price * 1.5 * scale) / scale : e.price
   return (
     <div className="ew-shell ew-pad ew-duo">
+      {ctx.page === 'event' && ctx.q.getAll('id').length === 1 && !store.events.some((row) => row.id === e.id) && (
+        <PreviewEventData event={e} id={ctx.q.get('id')} />
+      )}
       <div className="ew-stack">
         <button className="ew-text" onClick={() => go('/world/discover')}>
           ← All events

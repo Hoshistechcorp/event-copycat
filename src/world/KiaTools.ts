@@ -15,7 +15,7 @@ export type Reply = {
   ai?: boolean
 }
 export const publicRoute =
-  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations|sponsors|sponsor-studio|verification|promote|performance|aura|private|tours)$/
+  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations|sponsors|sponsor-studio|verification|promote|performance|aura|private|tours|agents)$/
 const routes: Record<string, string> = {
   sponsors: 'host',
   'sponsor-studio': 'brand',
@@ -104,6 +104,11 @@ export function localReply(ctx: KiaContext, question: string): Reply {
     draft,
     city,
   })
+  if (/\b(?:ai agents?|agent tools?|webmcp|connect my assistant|agent workspace)\b/.test(q))
+    return make(
+      'Choose Personal or Business. Explore sample events or prepare an editable proposal. Your agent cannot buy tickets or publish.',
+      [action('AI agents', 'agents'), action('Engineer guide', 'integrations')],
+    )
   if (/\b(welcome video|tour|walkthrough|watch guide|video guide)\b/.test(q))
     return make('Choose your role and watch a short welcome with captions.', [
       action('Welcome videos', 'tours'),
@@ -219,6 +224,7 @@ export function localReply(ctx: KiaContext, question: string): Reply {
   if (/\b(?:integrat\w*|engineer|mcp|api|developer)\b/.test(q))
     return make('Start with the service checks, then try the public event search in your MCP client.', [
       action('Engineer guide', 'integrations'),
+      action('AI agents', 'agents'),
     ])
   if (/\b(?:my tickets?|transfer|refund|claim|qr code|wallet|receipt)\b/.test(q))
     return make(

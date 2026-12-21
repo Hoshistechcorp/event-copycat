@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import type { KiaContext } from './KiaContext'
+import { withAgentTransfer, type Suggestion } from './AgentTransfer'
 import { localDate } from './data'
 import { TourButton } from './Tours'
 import { AuraButton } from './AuraLink'
@@ -32,7 +33,7 @@ import {
 import type { PrivateEvent, PrivateInvite, Reply } from './PrivateCore'
 import './private.css'
 
-type Props = { ctx: KiaContext }
+type Props = { ctx: KiaContext; agent?: Suggestion<'plan_private_event'> }
 type Editor = { event: PrivateEvent; commit: (event: PrivateEvent) => void }
 const labels = { yes: 'Going', maybe: 'Maybe', no: 'Declined', pending: 'Awaiting reply' }
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Please try again.')
@@ -68,8 +69,8 @@ function InviteArt({ event }: { event?: PrivateEvent }) {
     </header>
   )
 }
-function Home({ ctx }: Props) {
-  const [city, setCity] = useState(ctx.city),
+function Home({ ctx, agent }: Props) {
+  const [city, setCity] = useState(agent?.city || ctx.city),
     [error, warn] = useState('')
   const zone = ctx.lookup(city)[3],
     events = privateEvents(ctx.store)
@@ -126,13 +127,15 @@ function Home({ ctx }: Props) {
         }}
       >
         <h3>Host a private event</h3>
+        {agent && <p className="ew-alert" role="status">Agent suggestion · Edit the name and guest limit, then add a time and place. No invitations sent.</p>}
         <p className="pv-help">
           Use sample details only. Invitations and replies stay in this browser, off Discover and public
           profiles.
         </p>
         <label>
           Event name
-          <input name="title" required maxLength={88} placeholder="Sunday supper" />
+          <input name="title" required maxLength={88} placeholder="Sunday supper"
+            defaultValue={agent?.occasion === 'Other' ? 'Private gathering' : agent?.occasion} />
         </label>
         <div className="ew-pair">
           <label>
@@ -145,7 +148,7 @@ function Home({ ctx }: Props) {
           </label>
           <label>
             Guest limit
-            <input name="capacity" type="number" defaultValue={8} min={1} max={1000} required />
+            <input name="capacity" type="number" defaultValue={agent?.guests ?? 8} min={1} max={1000} required />
           </label>
         </div>
         <label>
@@ -422,7 +425,7 @@ function Inbox({ ctx }: Props) {
     </section>
   )
 }
-function PrivatePage({ ctx, hash }: Props & { hash: string }) {
+function PrivatePage({ ctx, hash, agent }: Props & { hash: string }) {
   const list = privateEvents(ctx.store)
   const commit = (e: PrivateEvent) => {
     const replies = { ...((ctx.store.privateReplies as Record<string, string>) || {}) }
@@ -459,7 +462,7 @@ function PrivatePage({ ctx, hash }: Props & { hash: string }) {
     )
   }
   if (ctx.q.has('view')) return ctx.q.get('view') === 'invited' ? <Inbox ctx={ctx} /> : unavailable
-  if (!ctx.q.has('id')) return <Home ctx={ctx} />
+  if (!ctx.q.has('id')) return <Home ctx={ctx} agent={agent} />
   const event = list.find((e) => e.id === ctx.q.get('id'))
   return event ? <Host key={event.id} ctx={ctx} event={event} commit={commit} /> : unavailable
 }
@@ -467,7 +470,9 @@ function Routed(props: Props) {
   const { hash } = useLocation()
   return <PrivatePage {...props} hash={hash} />
 }
-export default function PrivateEvents(props: Props) {
+const ReviewedPrivateEvents = withAgentTransfer('plan_private_event', PrivateEvents)
+export default ReviewedPrivateEvents
+function PrivateEvents(props: Props) {
   const routed = useInRouterContext()
   return routed ? (
     <Routed {...props} />

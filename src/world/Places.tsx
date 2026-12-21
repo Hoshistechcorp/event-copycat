@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronDown, MapPin, Plus, Search, Users, X } from 'lucide-react'
 import { names, slug, uid, money } from './data'
 import type { PlanningContext } from './PlanningTypes'
+import { currencyStep, withAgentTransfer, type Suggestion } from './AgentTransfer'
 import {
   units, amenities, days, daytime, fmt, blank, flip, per,
   getSpaces, spaceEstimate, spaceIssue, venueBudget,
@@ -128,7 +129,7 @@ function SpaceForm({
             type="number"
             min="0"
             max={999999999}
-            step={d.currency === 'JPY' ? 1 : 0.01}
+            step={currencyStep(d.currency)}
             required
             value={d.price}
             onChange={(e) => numeric('price', +e.target.value)}
@@ -475,7 +476,9 @@ function RequestRow({
   )
 }
 
-export default function Places({ ctx }: { ctx: PlanningContext }) {
+const ReviewedPlaces = withAgentTransfer('draft_venue', Places)
+export default ReviewedPlaces
+function Places({ ctx, agent }: { ctx: PlanningContext; agent?: Suggestion<'draft_venue'> }) {
   const { city, store } = ctx,
     owner = ctx.page === 'list'
   const requests: Request[] = store.requests || [],
@@ -496,7 +499,10 @@ export default function Places({ ctx }: { ctx: PlanningContext }) {
   const [budget, cost] = useState(maxTotal ? String(maxTotal) : ''),
     [term, search] = useState(''),
     [extras, setExtras] = useState<string[]>([])
-  const [p, show] = useState<Space | null>(null),
+  const [suggested] = useState<Space | null>(() => owner && agent ? {
+    ...blank(agent.city, ctx.lookup), capacity: agent.capacity, unit: agent.unit, price: agent.rate,
+  } : null)
+  const [p, show] = useState<Space | null>(suggested),
     modal = useRef<HTMLDialogElement>(null)
   const [message, say] = useState('')
   const currency = (ctx.lookup || slug)(city)[2]
@@ -578,7 +584,7 @@ export default function Places({ ctx }: { ctx: PlanningContext }) {
   useEffect(() => {
     if (p) modal.current?.showModal()
     else modal.current?.close()
-  }, [p])
+  }, [p, ctx.role])
   const previous = useRef(city)
   useEffect(() => {
     if (previous.current !== city) {
@@ -871,6 +877,9 @@ export default function Places({ ctx }: { ctx: PlanningContext }) {
             <X size={18} />
           </button>
         </div>
+        {p && p === suggested && (
+          <p className="ew-alert" role="status">Agent suggestion · Check the city, capacity and rate. Add your listing details before saving.</p>
+        )}
         {p &&
           (owner ? (
             <SpaceForm

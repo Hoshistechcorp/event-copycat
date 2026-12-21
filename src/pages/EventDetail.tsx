@@ -18,6 +18,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { parseVideoUrl } from "@/lib/videoEmbed";
 import { canShowLocation } from "@/lib/locationReveal";
+import { EventSchema } from "@/world/EventSchema";
+import { publicEndDate } from "@/world/EventPublic";
 
 const isUuid = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -112,6 +114,7 @@ const EventDetail = () => {
   const isTestRun = typeof event.title === "string" && /^\[Test Run\]/i.test(event.title);
   const cleanTitle = isTestRun ? event.title.replace(/^\[Test Run\]\s*/i, "") : event.title;
   const publicListing = !isDbId || event.visibility === "public";
+  const endsAt = publicEndDate(event.date_iso, event.end_date);
   const shareUrl = window.location.origin + window.location.pathname;
   const copyShare = async () => {
     if (!publicListing) return;
@@ -134,6 +137,7 @@ const EventDetail = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      {isDbId && id && publicListing && !isTestRun && <EventSchema event={event} id={id} />}
 
       <section className="relative h-[300px] md:h-[420px] overflow-hidden">
         <img src={event.image} alt={event.title} className="w-full h-full object-cover" />
@@ -193,7 +197,11 @@ const EventDetail = () => {
               <div className="grid sm:grid-cols-2 gap-4 mb-8">
                 <div className="flex items-start gap-3 p-4 rounded-xl bg-secondary/50">
                   <Calendar className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                  <div><p className="text-sm font-semibold">{event.fullDate}</p><p className="text-xs text-muted-foreground">{event.time}</p></div>
+                  <div>
+                    <p className="text-sm font-semibold">{event.fullDate}</p>
+                    <p className="text-xs text-muted-foreground">{event.time}</p>
+                    {endsAt && <p className="text-xs text-muted-foreground">Ends <time dateTime={endsAt}>{new Date(endsAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</time></p>}
+                  </div>
                 </div>
                 <div className="flex items-start gap-3 p-4 rounded-xl bg-secondary/50">
                   {isOnline ? <Globe className="w-5 h-5 text-primary mt-0.5 shrink-0" /> : <MapPin className="w-5 h-5 text-primary mt-0.5 shrink-0" />}
