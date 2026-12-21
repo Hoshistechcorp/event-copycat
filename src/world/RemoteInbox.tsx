@@ -1,7 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react'
+import type { KiaContext } from './KiaContext'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { future, hasReminder, reminderTime, scheduleLabel } from './ConnectState'
 import { ArrowRight, LockKeyhole, RefreshCw, Mail, ShieldCheck } from 'lucide-react'
 
+type InboxContext = Pick<KiaContext, 'go'> & {
+  session?: { access_token: string; user?: { id: string } } | null
+}
+type PageRows = {
+  Inbox: Item[]
+  Alerts: AlertSettings
+  Room: Room
+  Broadcasts: Broadcast[]
+  Review: Review[]
+}
+type InboxView = {
+  [Page in keyof PageRows]: { scope: string; page: Page; rows: PageRows[Page] }
+}[keyof PageRows]
 type EventRef = {
   id: string
   title: string
@@ -68,8 +82,8 @@ const base = (() => {
   }
 })()
 
-export default function RemoteInbox({ ctx }: { ctx: any }) {
-  if (!base || !ctx.session?.access_token)
+export default function RemoteInbox({ ctx }: { ctx: InboxContext }) {
+  if (!base || !ctx.session?.access_token || !ctx.session.user?.id)
     return (
       <section className="ew-shell ew-pad ew-stack">
         <span className="ew-kicker">
@@ -94,11 +108,11 @@ export default function RemoteInbox({ ctx }: { ctx: any }) {
   return <Connected ctx={ctx} key={ctx.session.user.id} />
 }
 
-function Connected({ ctx }: { ctx: any }) {
+function Connected({ ctx }: { ctx: InboxContext }) {
   const [index, setIndex] = useState<Index>(),
     [choice, choose] = useState(''),
-    [page, show] = useState('Inbox')
-  const [data, setData] = useState<{ scope: string; rows: any }>(),
+    [page, show] = useState<keyof PageRows>('Inbox')
+  const [data, setData] = useState<InboxView>(),
     [busy, work] = useState(false),
     [note, notify] = useState(''),
     [error, fail] = useState('')
@@ -117,38 +131,41 @@ function Connected({ ctx }: { ctx: any }) {
           : page === 'Review'
             ? 'review'
             : 'inbox'
-  const view = data?.scope === scope ? data.rows : undefined
+  const view = data?.scope === scope ? data : undefined
   const tabs = [
     'Inbox',
     ...(ev?.chat ? ['Room'] : []),
     ...(ev?.lead ? ['Broadcasts'] : []),
     'Alerts',
     ...(index?.reviewer ? ['Review'] : []),
-  ]
-  const api = async (path: string, body?: unknown) => {
-    const res = await fetch(base + path, {
-      method: body ? 'POST' : 'GET',
-      mode: 'cors',
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15000),
-    })
-    const result = await res.json().catch(() => null)
-    if (res.status === 401) throw new Error('Sign in again with a verified email.')
-    if (!res.ok || !result)
-      throw new Error(
-        res.status === 404
-          ? 'Messaging is unavailable on this server.'
-          : result?.error || 'Unable to load messages.',
-      )
-    return result
-  }
+  ] as (keyof PageRows)[]
+  const api = useCallback(
+    async (path: string, body?: unknown) => {
+      const res = await fetch(base + path, {
+        method: body ? 'POST' : 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      })
+      const result = await res.json().catch((): null => null)
+      if (res.status === 401) throw new Error('Sign in again with a verified email.')
+      if (!res.ok || !result)
+        throw new Error(
+          res.status === 404
+            ? 'Messaging is unavailable on this server.'
+            : result?.error || 'Unable to load messages.',
+        )
+      return result
+    },
+    [token],
+  )
   const reload = () => trigger((n) => n + 1)
   useEffect(() => {
     let live = true,
@@ -172,7 +189,7 @@ function Connected({ ctx }: { ctx: any }) {
         }
         const rows = await api(route)
         if (live) {
-          setData({ scope, rows })
+          setData({ scope, page, rows } as InboxView)
           fail('')
         }
       } catch (e) {
@@ -199,7 +216,7 @@ function Connected({ ctx }: { ctx: any }) {
       live = false
       clearInterval(n)
     }
-  }, [scope, refresh, token])
+  }, [scope, refresh, api, ev?.id, page, route])
   const act: Action = async (path, body, done) => {
     if (running.current) return
     running.current = true
@@ -218,7 +235,7 @@ function Connected({ ctx }: { ctx: any }) {
         }
       }
       const response = await api(path, body)
-      if (path === 'preferences') setData({ scope, rows: response })
+      if (path === 'preferences') setData({ scope, page: 'Alerts', rows: response })
       done?.()
       notify(
         path.endsWith('/broadcasts')
@@ -237,7 +254,7 @@ function Connected({ ctx }: { ctx: any }) {
       work(false)
     }
   }
-  const change = (next: string) => {
+  const change = (next: keyof PageRows) => {
     show(next)
     setData(undefined)
     notify('')
@@ -312,17 +329,19 @@ function Connected({ ctx }: { ctx: any }) {
         </button>
       )}
       <fieldset disabled={busy} key={scope} style={{ padding: 0, border: 0, margin: 0, minWidth: 0 }}>
-        {view && page === 'Inbox' && <Messages ctx={ctx} rows={view} ev={ev} act={act} />}
-        {view && page === 'Alerts' && <Alerts saved={view} act={act} providers={index?.providers || []} />}
-        {view && page === 'Room' && ev && <RoomView room={view} event={ev} act={act} />}
-        {view && page === 'Broadcasts' && ev?.lead && (
-          <Composer ev={ev} rows={view} act={act} providers={index?.providers || []} />
+        {view?.page === 'Inbox' && <Messages ctx={ctx} rows={view.rows} ev={ev} act={act} />}
+        {view?.page === 'Alerts' && (
+          <Alerts saved={view.rows} act={act} providers={index?.providers || []} />
         )}
-        {view && page === 'Review' && (
+        {view?.page === 'Room' && ev && <RoomView room={view.rows} event={ev} act={act} />}
+        {view?.page === 'Broadcasts' && ev?.lead && (
+          <Composer ev={ev} rows={view.rows} act={act} providers={index?.providers || []} />
+        )}
+        {view?.page === 'Review' && (
           <div className="ew-stack">
             <h2>Safety reports</h2>
-            {!view.length && <p>No pending reports.</p>}
-            {view.map((item: Review) => (
+            {!view.rows.length && <p>No pending reports.</p>}
+            {view.rows.map((item: Review) => (
               <article key={item.id} className="ew-panel ew-stack">
                 <b>{item.reason}</b>
                 <p>{item.body}</p>
@@ -349,7 +368,7 @@ function Connected({ ctx }: { ctx: any }) {
   )
 }
 
-function Messages({ ctx, ev, rows, act }: { ctx: any; ev?: EventRef; rows: Item[]; act: Action }) {
+function Messages({ ctx, ev, rows, act }: { ctx: InboxContext; ev?: EventRef; rows: Item[]; act: Action }) {
   const [search, find] = useState(''),
     [reply, select] = useState<Item>(),
     [draft, write] = useState('')

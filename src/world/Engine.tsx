@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react'
+import type { KiaContext } from './KiaContext'
+import React, { useCallback, useState, useEffect, useRef } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ArrowRight, ShieldCheck, CalendarDays, Ticket, Camera, Lock, RefreshCw } from 'lucide-react'
 import './engine.css'
@@ -45,7 +46,34 @@ const checkout = (url?: string) => {
     return ''
   }
 }
-type Call = (path: string, data?: unknown, key?: string) => Promise<any>
+type ServiceContext = Pick<KiaContext, 'q' | 'go'> & {
+  session?: { access_token: string; user?: { id: string } } | null
+}
+type Call = <T = unknown>(path: string, data?: unknown, key?: string) => Promise<T>
+type Assignment = { id: string; title: string; startsAt: string; role: string; status: string }
+type Listing = Pick<Assignment, 'id' | 'title' | 'startsAt'> & {
+  city: string
+  currency: string
+  refundHours: number
+  provider: string | null
+  tiers: { id: string; name: string; priceMinor: number; remaining: number }[]
+}
+type Quote = {
+  subtotalMinor: number
+  discountMinor: number
+  taxMinor: number
+  totalMinor: number
+  currency: string
+}
+type Receipt = Quote & { id: string; status: string; checkoutUrl?: string; expiresAt?: string }
+type Account = {
+  isHost: boolean
+  paymentMode: string
+  events: Assignment[]
+  orders: (Pick<Receipt, 'id' | 'status' | 'currency' | 'totalMinor'> & { title: string })[]
+}
+type ScanResponse = { results: { scanId: string; status: string; replayed?: boolean }[] }
+
 type Admission = {
   id: string
   eventId: string
@@ -64,8 +92,8 @@ const digest = async (v: string) =>
     .map((n) => n.toString(16).padStart(2, '0'))
     .join('')
 
-export default function Engine({ ctx }: { ctx: any }) {
-  if (!base || !ctx.session?.access_token)
+export default function Engine({ ctx }: { ctx: ServiceContext }) {
+  if (!base || !ctx.session?.access_token || !ctx.session.user?.id)
     return (
       <section className="ew-shell ee-body">
         <div className="ee-welcome">
@@ -104,9 +132,9 @@ export default function Engine({ ctx }: { ctx: any }) {
   return <Service key={ctx.session.user.id} ctx={ctx} />
 }
 
-function Service({ ctx }: { ctx: any }) {
-  const [events, setEvents] = useState<any[]>([])
-  const [account, setAccount] = useState<any>(null)
+function Service({ ctx }: { ctx: ServiceContext }) {
+  const [events, setEvents] = useState<Listing[]>([])
+  const [account, setAccount] = useState<Account | null>(null)
   const [tickets, setTickets] = useState<Admission[]>([])
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -115,33 +143,38 @@ function Service({ ctx }: { ctx: any }) {
     [tier, setTier] = useState(''),
     [quantity, setQty] = useState(1),
     [promo, setPromo] = useState('')
-  const [quote, setQuote] = useState<any>(null),
-    [receipt, setReceipt] = useState<any>(null)
+  const [quote, setQuote] = useState<Quote | null>(null),
+    [receipt, setReceipt] = useState<Receipt | null>(null)
   const [token, setToken] = useState(() => new URLSearchParams(location.hash.slice(1)).get('claim') || '')
   const [section, show] = useState(token ? 'Tickets' : ctx.q.get('orderId') ? 'Orders' : 'Book')
   const running = useRef(false)
   const ev = events.find((e) => e.id === selected) || events[0],
-    option = ev?.tiers.find((t: any) => t.id === tier) || ev?.tiers[0]
+    option = ev?.tiers.find((t) => t.id === tier) || ev?.tiers[0]
   const id = ctx.session.user.id
-  const api: Call = async (path, data, key) => {
-    const response = await fetch(base + '/v1/' + path, {
-      method: data ? 'POST' : 'GET',
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-      headers: {
-        Authorization: 'Bearer ' + ctx.session.access_token,
-        ...(data ? { 'Content-Type': 'application/json' } : {}),
-        ...(key ? { 'Idempotency-Key': key } : {}),
-      },
-      body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(18000),
-    })
-    const value = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(value.error || 'The ticket service is unavailable.')
-    return value
-  }
-  const run: Task = async (fn) => {
+  const tokenForSession = ctx.session.access_token
+  const orderId = ctx.q.get('orderId')
+  const api = useCallback<Call>(
+    async (path, data, key) => {
+      const response = await fetch(base + '/v1/' + path, {
+        method: data ? 'POST' : 'GET',
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        headers: {
+          Authorization: 'Bearer ' + tokenForSession,
+          ...(data ? { 'Content-Type': 'application/json' } : {}),
+          ...(key ? { 'Idempotency-Key': key } : {}),
+        },
+        body: data ? JSON.stringify(data) : undefined,
+        signal: AbortSignal.timeout(18000),
+      })
+      const value = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(value.error || 'The ticket service is unavailable.')
+      return value
+    },
+    [tokenForSession],
+  )
+  const run = useCallback<Task>(async (fn) => {
     if (running.current) return
     running.current = true
     setBusy(true)
@@ -159,45 +192,45 @@ function Service({ ctx }: { ctx: any }) {
       running.current = false
       setBusy(false)
     }
-  }
-  async function sync() {
+  }, [])
+  const sync = useCallback(async () => {
     const [list, person, admissions] = await Promise.all([
-      api('events'),
-      api('me/account'),
-      api('me/tickets'),
+      api<{ events: Listing[] }>('events'),
+      api<Account>('me/account'),
+      api<{ tickets: Admission[] }>('me/tickets'),
     ])
     if (!Array.isArray(list.events) || !Array.isArray(person.orders) || !Array.isArray(admissions.tickets))
       throw Error('The server returned an unexpected response.')
     setEvents(list.events)
     setAccount(person)
     setTickets(admissions.tickets)
-  }
+  }, [api])
   useEffect(() => {
     run(async () => {
       await sync()
-      const order = ctx.q.get('orderId')
-      if (order && /^[a-f\d-]{36}$/i.test(order)) setReceipt(await api('orders/' + order))
+      const order = orderId
+      if (order && /^[a-f\d-]{36}$/i.test(order)) setReceipt(await api<Receipt>('orders/' + order))
     })
-  }, [])
+  }, [run, sync, api, orderId])
   const pending = receipt?.status === 'pending'
   useEffect(() => {
     if (!pending || section !== 'Orders') return
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible')
         run(async () => {
-          const fresh = await api('orders/' + receipt.id)
+          const fresh = await api<Receipt>('orders/' + receipt.id)
           setReceipt(fresh)
           if (fresh.status !== 'pending') await sync()
         })
     }, 8000)
     return () => clearInterval(timer)
-  }, [receipt?.id, pending, section, ctx.session.access_token])
+  }, [receipt?.id, pending, section, api, run, sync])
   const payload = { eventId: ev?.id, tierId: option?.id, quantity, promoCode: promo.trim() }
   const booking = async () => {
     const k = 'orders.' + id + '.' + (await digest(JSON.stringify(payload)))
     const key = sessionStorage.getItem(k) || secureID()
     sessionStorage.setItem(k, key)
-    const order = await api('orders', payload, key)
+    const order = await api<Receipt>('orders', payload, key)
     if (!order.id) throw Error('Order unavailable. Refresh before trying again.')
     sessionStorage.removeItem(k)
     setReceipt(order)
@@ -219,7 +252,7 @@ function Service({ ctx }: { ctx: any }) {
             run(async () => {
               setQuote(null)
               await sync()
-              if (receipt) setReceipt(await api('orders/' + receipt.id))
+              if (receipt) setReceipt(await api<Receipt>('orders/' + receipt.id))
             })
           }
         >
@@ -308,7 +341,7 @@ function Service({ ctx }: { ctx: any }) {
                     setQuote(null)
                   }}
                 >
-                  {ev.tiers.map((t: any) => (
+                  {ev.tiers.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name} · {format(t.priceMinor, ev.currency)} · {t.remaining} left
                     </option>
@@ -360,7 +393,7 @@ function Service({ ctx }: { ctx: any }) {
                   <button
                     disabled={busy}
                     className="ew-primary"
-                    onClick={() => run(async () => setQuote(await api('quote', payload)))}
+                    onClick={() => run(async () => setQuote(await api<Quote>('quote', payload)))}
                   >
                     Check total
                   </button>
@@ -371,12 +404,14 @@ function Service({ ctx }: { ctx: any }) {
               <h2>Order summary</h2>
               {quote ? (
                 <>
-                  {[
-                    ['Tickets', quote.subtotalMinor],
-                    ['Discount', -quote.discountMinor],
-                    ['Tax', quote.taxMinor],
-                    ['Total', quote.totalMinor],
-                  ].map(([term, x]) => (
+                  {(
+                    [
+                      ['Tickets', quote.subtotalMinor],
+                      ['Discount', -quote.discountMinor],
+                      ['Tax', quote.taxMinor],
+                      ['Total', quote.totalMinor],
+                    ] as const
+                  ).map(([term, x]) => (
                     <div className="ew-row" key={term}>
                       <span>{term}</span>
                       <b>{format(x, quote.currency)}</b>
@@ -443,14 +478,14 @@ function Service({ ctx }: { ctx: any }) {
           <div className="ee-card">
             <h2>Recent orders</h2>
             {!account.orders.length && <p>No orders yet.</p>}
-            {account.orders.map((o: any) => (
+            {account.orders.map((o) => (
               <button
                 disabled={busy}
                 className="ew-line"
                 key={o.id}
-                onClick={() => run(async () => setReceipt(await api('orders/' + o.id)))}
+                onClick={() => run(async () => setReceipt(await api<Receipt>('orders/' + o.id)))}
               >
-                {o.title} · {format(o.totalMinor, o.currency)} · {o.status.replaceAll('_', ' ')}
+                {o.title} · {format(o.totalMinor, o.currency)} · {o.status.replace(/_/g, ' ')}
               </button>
             ))}
           </div>
@@ -458,7 +493,7 @@ function Service({ ctx }: { ctx: any }) {
             <div className="ee-card">
               <p className="ew-kicker">Receipt · {receipt.id.slice(0, 8)}</p>
               <h2>{format(receipt.totalMinor, receipt.currency)}</h2>
-              <b>{receipt.status.replaceAll('_', ' ')}</b>
+              <b>{receipt.status.replace(/_/g, ' ')}</b>
               {pending && (
                 <>
                   <p>
@@ -487,7 +522,7 @@ function Service({ ctx }: { ctx: any }) {
                         )
                       )
                         run(async () => {
-                          setReceipt(await api('orders/' + receipt.id + '/refund', {}))
+                          setReceipt(await api<Receipt>('orders/' + receipt.id + '/refund', {}))
                           await sync()
                         })
                     }}
@@ -532,7 +567,10 @@ function Pass({ t, run, api, busy }: { t: Admission; run: Task; api: Call; busy:
               onSubmit={(e) => {
                 e.preventDefault()
                 run(async () =>
-                  setCode((await api('admissions/' + t.id + '/transfer', { email })).claimToken),
+                  setCode(
+                    (await api<{ claimToken: string }>('admissions/' + t.id + '/transfer', { email }))
+                      .claimToken,
+                  ),
                 )
               }}
             >
@@ -575,7 +613,7 @@ function Pass({ t, run, api, busy }: { t: Admission; run: Task; api: Call; busy:
   )
 }
 
-function Door({ events, api, id }: { events: any[]; api: Call; id: string }) {
+function Door({ events, api, id }: { events: Assignment[]; api: Call; id: string }) {
   const [eid, select] = useState(events[0]?.id || '')
   return (
     <div className="ee-card">
@@ -607,7 +645,7 @@ function ScanDesk({ eid, uid, api }: { eid: string; uid: string; api: Call }) {
     [msg, notify] = useState(''),
     [pending, wait] = useState(false)
   const [camera, open] = useState(false)
-  const scanner = useRef<any>(null),
+  const scanner = useRef<import('html5-qrcode').Html5Qrcode | null>(null),
     mounted = useRef(true),
     locked = useRef(false)
   const stop = async () => {
@@ -655,12 +693,12 @@ function ScanDesk({ eid, uid, api }: { eid: string; uid: string; api: Call }) {
       }
       if (!batch.length) return
       if (!navigator.onLine) throw Error('Offline. Verification pending. Hold entry until sync.')
-      const result = await api('events/' + eid + '/scans', { scans: batch })
+      const result = await api<ScanResponse>('events/' + eid + '/scans', { scans: batch })
       if (
         !Array.isArray(result.results) ||
         result.results.length !== batch.length ||
         !result.results.every(
-          (r: any, i: number) =>
+          (r, i: number) =>
             r.scanId === batch[i].scanId && ['accepted', 'duplicate', 'invalid'].includes(r.status),
         )
       )
@@ -672,7 +710,7 @@ function ScanDesk({ eid, uid, api }: { eid: string; uid: string; api: Call }) {
       notify(
         result.results
           .map(
-            (r: any, i: number) =>
+            (r, i: number) =>
               (batch.length > 1 ? i + 1 + '. ' : '') +
               (r.replayed ? 'Prior result · ' : '') +
               (r.status === 'accepted'
@@ -760,10 +798,24 @@ function ScanDesk({ eid, uid, api }: { eid: string; uid: string; api: Call }) {
     </>
   )
 }
-function Hosting({ events, busy, api, run, sync, note }: any) {
-  const mine = events.filter((e: any) => e.role === 'owner' && e.status === 'published')
+function Hosting({
+  events,
+  busy,
+  api,
+  run,
+  sync,
+  note,
+}: {
+  events: Assignment[]
+  busy: boolean
+  api: Call
+  run: Task
+  sync: () => Promise<void>
+  note: (text: string) => void
+}) {
+  const mine = events.filter((e) => e.role === 'owner' && e.status === 'published')
   const [current, set] = useState(mine[0]?.id || '')
-  const eid = mine.find((e: any) => e.id === current)?.id || mine[0]?.id
+  const eid = mine.find((e) => e.id === current)?.id || mine[0]?.id
   const [curr, currency] = useState('NGN')
   const publish = (form: HTMLFormElement) =>
     run(async () => {
@@ -772,7 +824,7 @@ function Hosting({ events, busy, api, run, sync, note }: any) {
       if (!/^\d+(\.\d{1,2})?$/.test(price) || (curr === 'JPY' && price.includes('.')))
         throw Error('Enter a valid ticket price.')
       const priceMinor = Math.round(Number(price) * (curr === 'JPY' ? 1 : 100))
-      const event = await api('events', {
+      const event = await api<Listing>('events', {
         city: data.get('city'),
         title: data.get('title'),
         currency: curr,
@@ -844,7 +896,7 @@ function Hosting({ events, busy, api, run, sync, note }: any) {
           <label>
             Event
             <select value={eid} onChange={(e) => set(e.target.value)}>
-              {mine.map((e: any) => (
+              {mine.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.title}
                 </option>

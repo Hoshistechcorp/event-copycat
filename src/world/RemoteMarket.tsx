@@ -1,11 +1,113 @@
-import React, { useEffect, useRef, useState } from 'react'
+import type { KiaContext } from './KiaContext'
+import { factor, marketBase, toMinor } from './RemoteMarketHelpers'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, LockKeyhole, RefreshCw, Store } from 'lucide-react'
 import { categories, kinds } from './MarketCore'
 import { names, slug } from './data'
 
-type Row = Record<string, any>
+type Row = Record<string, unknown>
+type MarketContext = Pick<KiaContext, 'go' | 'city' | 'lookup' | 'cityNames' | 'setRole'> & {
+  session?: { access_token: string; user?: { id: string } } | null
+}
+type Business = {
+  id: string
+  name: string
+  state: string
+  tier: string
+  about: string
+  used: number
+  limit: number
+  interest?: string
+}
+type Space = {
+  id: string
+  city: string
+  state: string
+  week: number[]
+  mine: boolean
+  blocked: string[]
+  unavailable: string[]
+  priceMinor: number
+  currency: string
+  unit: string
+  features: string[]
+  capacity: number
+  district: string
+  title: string
+  business: string
+  details: string
+  kind: string
+  zone: string
+}
+type Booking = {
+  id: string
+  title: string
+  space: string
+  guests: number
+  date: string
+  status: string
+  amountMinor: number
+  currency: string
+  body: string
+  quote?: { amountMinor: number; terms: string }
+}
+type Match = {
+  eventId: string
+  title: string
+  city: string
+  category: string
+  minimumMinor: number
+  currency: string
+  kinds: string[]
+  startsAt: string
+  invited: boolean
+  match: boolean
+  capacity: number
+}
+type MarketEvent = { id: string; title: string; role?: string; currency?: string }
+type Proposal = {
+  kind: string
+  amountMinor: number
+  qty: number
+  message: string
+  ask: string
+  due: string | number
+  currency: string
+}
+type Offer = {
+  id: string
+  brand: string
+  event: string
+  terms: Proposal
+  prior?: Proposal
+  expires: number
+  status: string
+  deal?: {
+    snapshot: { brand: string; event: string }
+    listed: boolean
+    supplied: boolean
+    placed: boolean
+    hostOK: boolean
+    brandOK: boolean
+    stars?: number
+  }
+}
+type MarketView = {
+  mine: Business[]
+  eligible: Business[]
+  brand?: Business
+  spaces?: Space[]
+  requests?: Booking[]
+  matches?: Match[]
+  watches?: { id: string; city: string; category: string; minimumSize: number }[]
+  events?: MarketEvent[]
+  owned?: MarketEvent[]
+  offers?: Offer[]
+  brands?: Pick<Business, 'id' | 'name'>[]
+  queue?: Record<string, { id: string; title?: string; name?: string; rules?: Row }[]>
+}
 type Save = (path: string, body: Row) => void
-type Props = { ctx: any }
+type Props = { ctx: MarketContext }
 const tabs = ['Businesses', 'Spaces', 'Requests', 'Find events', 'Host settings', 'Offers', 'Review']
 const route = (resource: string, id: string) => resource + '/' + encodeURIComponent(id)
 const info = (s: string) =>
@@ -14,26 +116,7 @@ const info = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
 const date = (d: string | number) => new Date(d).toLocaleString()
-export const marketBase = (raw: string) => {
-  try {
-    const u = new URL(raw)
-    if (u.search || u.hash || u.username || u.password) return ''
-    if (
-      u.protocol !== 'https:' &&
-      !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))
-    )
-      return ''
-    return u.href.replace(/\/$/, '') + '/v1/'
-  } catch {
-    return ''
-  }
-}
 const base = marketBase(import.meta.env.VITE_EVENTS_API_URL)
-const factor = (code: string) =>
-  10 **
-  (new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions()
-    .maximumFractionDigits ?? 2)
-export const toMinor = (amount: string, currency: string) => Math.round(Number(amount) * factor(currency))
 const price = (amount: number, code: string) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: code }).format(amount / factor(code))
 const send =
@@ -93,7 +176,7 @@ function Action({
   )
 }
 export default function RemoteMarket({ ctx }: Props) {
-  if (!base || !ctx.session?.access_token)
+  if (!base || !ctx.session?.access_token || !ctx.session.user?.id)
     return (
       <section className="ew-shell ew-pad ew-stack">
         <p className="ew-kicker">
@@ -135,40 +218,43 @@ function Connected({ ctx }: Props) {
   const [tab, pick] = useState('Businesses'),
     [chosen, choose] = useState(''),
     [version, reload] = useState(0)
-  const [view, set] = useState<Row>(),
+  const [view, set] = useState<MarketView>(),
     [error, fail] = useState(''),
     [message, note] = useState(''),
     [busy, wait] = useState(false)
   const sending = useRef(false)
-  const api = async (path: string, body?: Row) => {
-    const res = await fetch(base + path, {
-      method: body ? 'POST' : 'GET',
-      mode: 'cors',
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15000),
-    })
-    const data = await res.json().catch(() => null)
-    if (res.status === 401) throw Error('Sign in again with your verified account.')
-    if (!res.ok || !data) throw Error(data?.error || 'Partner services are unavailable.')
-    return data
-  }
+  const api = useCallback(
+    async (path: string, body?: Row) => {
+      const res = await fetch(base + path, {
+        method: body ? 'POST' : 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      })
+      const data = await res.json().catch((): null => null)
+      if (res.status === 401) throw Error('Sign in again with your verified account.')
+      if (!res.ok || !data) throw Error(data?.error || 'Partner services are unavailable.')
+      return data
+    },
+    [token],
+  )
   useEffect(() => {
     let current = true
     async function load() {
       set(undefined)
       fail('')
       try {
-        const mine: Row[] = await api('market/mine')
+        const mine: Business[] = await api('market/mine')
         const eligible = mine.filter((v) => v.state === 'verified')
         const brand = eligible.find((v) => v.id === chosen) || eligible[0]
-        const data: Row = { mine, eligible, brand }
+        const data: MarketView = { mine, eligible, brand }
         if (['Spaces', 'Requests'].includes(tab)) data.spaces = await api('market/venues')
         if (tab === 'Requests') data.requests = await api('market/requests')
         if (tab === 'Find events' && brand) {
@@ -177,7 +263,7 @@ function Connected({ ctx }: Props) {
         }
         if (['Host settings', 'Offers'].includes(tab)) {
           const [user, catalog] = await Promise.all([api('me/account'), api('events')])
-          data.owned = user.events.filter((e: Row) => e.role === 'owner')
+          data.owned = user.events.filter((e: MarketEvent) => e.role === 'owner')
           data.events = catalog.events
         }
         if (tab === 'Offers') {
@@ -194,7 +280,7 @@ function Connected({ ctx }: Props) {
     return () => {
       current = false
     }
-  }, [token, tab, chosen, version])
+  }, [api, tab, chosen, version])
   const refresh = () => {
     set(undefined)
     reload((n) => n + 1)
@@ -322,7 +408,7 @@ function Connected({ ctx }: Props) {
                 {!view.mine.length && (
                   <p>Save a draft, then request business verification before making offers.</p>
                 )}
-                {view.mine.map((p: Row) => (
+                {view.mine.map((p) => (
                   <article className="ew-panel ew-stack" key={p.id}>
                     <h3>{p.name}</h3>
                     <b>
@@ -360,8 +446,8 @@ function Connected({ ctx }: Props) {
           {tab === 'Requests' && (
             <div className="ew-stack">
               {!view.requests.length && <p>No quotes yet. Find a venue under Spaces.</p>}
-              {view.requests.map((q: Row) => {
-                const mine = view.spaces.some((s: Row) => s.id === q.space && s.mine)
+              {view.requests.map((q) => {
+                const mine = view.spaces.some((s) => s.id === q.space && s.mine)
                 return (
                   <article key={q.id} className="ew-stack ew-panel">
                     <h3>{q.title}</h3>
@@ -429,7 +515,7 @@ function Connected({ ctx }: Props) {
                       note('')
                     }}
                   >
-                    {view.eligible.map((x: Row) => (
+                    {view.eligible.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
                       </option>
@@ -450,8 +536,8 @@ function Connected({ ctx }: Props) {
                 <Action onClick={() => save('pause', { paused: false })}>Resume eligible events</Action>
               </div>
               {!view.owned.length && <Action onClick={() => ctx.go('/world/engine')}>Manage events</Action>}
-              {view.owned.map((e: Row) => {
-                const currency = view.events.find((x: Row) => x.id === e.id)?.currency
+              {view.owned.map((e) => {
+                const currency = view.events.find((x) => x.id === e.id)?.currency
                 return currency ? (
                   <form
                     key={e.id}
@@ -519,7 +605,7 @@ function Connected({ ctx }: Props) {
                   <section className="ew-stack" key={list}>
                     <h3>{list}</h3>
                     {!view.queue[list].length && <p>Nothing waiting.</p>}
-                    {view.queue[list].map((v: Row) => (
+                    {view.queue[list].map((v) => (
                       <article className="ew-panel ew-stack" key={v.id}>
                         <b>{v.title || v.name}</b>
                         <small>Review ID · {v.id}</small>
@@ -556,11 +642,11 @@ function Connected({ ctx }: Props) {
   )
 }
 const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-function Spaces({ view, ctx, save }: { view: Row; ctx: any; save: Save }) {
+function Spaces({ view, ctx, save }: { view: MarketView; ctx: MarketContext; save: Save }) {
   const [city, select] = useState<string>((ctx.lookup || slug)(ctx.city)[0])
   const [, , currency, zone] = (ctx.lookup || slug)(city)
   const [area, filter] = useState<string>('')
-  const rows = view.spaces.filter((s: Row) => !area || s.city === area)
+  const rows = view.spaces.filter((s) => !area || s.city === area)
   return (
     <div className="ew-duo">
       <form
@@ -654,13 +740,13 @@ function Spaces({ view, ctx, save }: { view: Row; ctx: any; save: Save }) {
           City
           <select value={area} onChange={(e) => filter(e.target.value)}>
             <option value="">All cities</option>
-            {Array.from(new Set<string>(view.spaces.map((s: Row) => s.city))).map((n) => (
+            {Array.from(new Set<string>(view.spaces.map((s) => s.city))).map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>
         </label>
         {!rows.length && <p>No spaces here yet.</p>}
-        {rows.map((s: Row) => {
+        {rows.map((s) => {
           const action = (
             { draft: 'submit', rejected: 'submit', published: 'pause', paused: 'resume' } as Record<
               string,
@@ -740,10 +826,10 @@ function Spaces({ view, ctx, save }: { view: Row; ctx: any; save: Save }) {
     </div>
   )
 }
-function Discover({ view, city, save }: { view: Row; city: string; save: Save }) {
+function Discover({ view, city, save }: { view: MarketView; city: string; save: Save }) {
   const [area, select] = useState<string>(city || '')
   const { brand, matches, watches } = view
-  const list = matches.filter((e: Row) => e.city.toLowerCase().includes(area.trim().toLowerCase()))
+  const list = matches.filter((e) => e.city.toLowerCase().includes(area.trim().toLowerCase()))
   const path = route('watches', brand.id)
   return (
     <div className="ew-stack">
@@ -779,7 +865,7 @@ function Discover({ view, city, save }: { view: Row; city: string; save: Save })
         <div className="ew-panel ew-stack">
           <h3>Watching</h3>
           <p>New matches appear here when you refresh. Use the full city name when saving.</p>
-          {watches.map((w: Row) => (
+          {watches.map((w) => (
             <div className="ew-row wrap" key={w.id}>
               {w.city} · {w.category || 'All categories'} · {w.minimumSize}+{' '}
               <Action onClick={() => save(path, { action: 'remove', watch: w.id })}>Remove</Action>
@@ -792,7 +878,7 @@ function Discover({ view, city, save }: { view: Row; city: string; save: Save })
         </div>
       </div>
       {!list.length && <p>No eligible events in this area yet.</p>}
-      {list.map((e: Row) => (
+      {list.map((e) => (
         <article key={e.eventId} className="ew-stack ew-panel">
           <b>
             {e.invited ? 'Invited · ' : e.match ? 'Watch match · ' : ''}
@@ -857,7 +943,7 @@ function Discover({ view, city, save }: { view: Row; city: string; save: Save })
     </div>
   )
 }
-function Terms({ currency, min = 1, t = {} }: { currency: string; min?: number; t?: Row }) {
+function Terms({ currency, min = 1, t = {} }: { currency: string; min?: number; t?: Partial<Proposal> }) {
   return (
     <>
       <Amount currency={currency} min={min} value={t.amountMinor} />
@@ -876,14 +962,14 @@ function Terms({ currency, min = 1, t = {} }: { currency: string; min?: number; 
     </>
   )
 }
-function Offers({ view, save }: { view: Row; save: Save }) {
+function Offers({ view, save }: { view: MarketView; save: Save }) {
   return (
     <div className="ew-stack">
       {!view.offers.length && <p>No proposals yet. Open Host settings or Find events to get started.</p>}
-      {view.offers.map((o: Row) => {
-        const owner = view.owned.find((x: Row) => x.id === o.event),
-          event = owner || view.events.find((x: Row) => x.id === o.event)
-        const brand = view.brands.find((x: Row) => x.id === o.brand)
+      {view.offers.map((o) => {
+        const owner = view.owned.find((x) => x.id === o.event),
+          event = owner || view.events.find((x) => x.id === o.event)
+        const brand = view.brands.find((x) => x.id === o.brand)
         const d = o.deal,
           t = o.terms
         const respond = owner ? o.status === 'sent' : o.status === 'countered'

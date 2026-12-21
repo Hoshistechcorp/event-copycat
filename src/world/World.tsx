@@ -451,14 +451,14 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
       )}
       {error && <p role="alert">Storage is full. Recent changes may be lost when you leave.</p>}
       <main id="content" tabIndex={-1}>
-        {page !== 'home' && (
+        {page !== 'home' && page !== 'tours' && (
           <div className="ew-strip">
             <div className="ew-shell ew-row">
               <button onClick={() => go('/world/guide')}>
                 <BookOpen size={15} />
                 {['engine', 'messages', 'partners'].includes(page) ? 'Service guide' : 'Guide'}
               </button>
-              {page !== 'tours' && !['messages', 'engine', 'partners'].includes(page) && (
+              {!['messages', 'engine', 'partners'].includes(page) && (
                 <TourButton small role={guideByPage[page] || role} />
               )}
               {['room', 'inbox', 'after', 'door', 'offers'].includes(page) && (
@@ -474,7 +474,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
                   ))}
                 </select>
               )}
-              {!['engine', 'messages', 'partners', 'tours'].includes(page) && (
+              {!['engine', 'messages', 'partners'].includes(page) && (
                 <select
                   aria-label="Preview role"
                   value={role}

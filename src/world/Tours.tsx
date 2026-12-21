@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { ArrowRight, Check, PlayCircle, Clapperboard } from 'lucide-react'
 import type { KiaContext } from './KiaContext'
 import './tours.css'
 
-import {paths,guideFor} from './TourData'
+import { paths, guideFor, transcripts } from './TourData'
 export function TourButton({ role, small = false }: { role: string; small?: boolean }) {
   const [key, label] = guideFor(role)
   return (
@@ -19,7 +19,9 @@ export function TourButton({ role, small = false }: { role: string; small?: bool
 }
 export default function Tours({ ctx }: { ctx: KiaContext }) {
   const current = guideFor(ctx.q.get('role') || ctx.role)
-  const [role, label, heading, description, action, page, film] = current
+  const [role, label, heading, description, action, page] = current
+  const video = useRef<HTMLVideoElement>(null)
+  const [started, begin] = useState(false)
   const [error, fail] = useState(false)
   const seen = ctx.store.toursSeen || []
   const change = (key: string) => ctx.go('/world/tours?role=' + key)
@@ -31,9 +33,13 @@ export default function Tours({ ctx }: { ctx: KiaContext }) {
           <p className="ew-kicker">
             <Clapperboard size={17} /> Welcome to iBloov Events
           </p>
-          <h1>Start here.</h1>
+          <h1>
+            {label} welcome<span>.</span>
+          </h1>
         </div>
-        <p>{seen.length} of 8 watched</p>
+        <button className="ew-line" onClick={() => ctx.go('/world/guide')}>
+          {seen.length} of 8 watched · Read Me <ArrowRight size={16} />
+        </button>
       </div>
       <div className="it-layout">
         <nav aria-label="Welcome videos">
@@ -52,12 +58,15 @@ export default function Tours({ ctx }: { ctx: KiaContext }) {
         <section className="it-stage">
           <div className="it-screen">
             <video
+              ref={video}
               key={role}
+              onPlaying={() => begin(true)}
+              onPlay={() => begin(true)}
               controls
               playsInline
               preload="metadata"
               aria-label={label + ' welcome with voice guide'}
-              poster={'/world/' + film + '.jpg'}
+              poster={'/world/tours/' + role + '.jpg'}
               src={'/world/tours/' + role + '.mp4'}
               onLoadedMetadata={() => fail(false)}
               onError={() => fail(true)}
@@ -73,6 +82,18 @@ export default function Tours({ ctx }: { ctx: KiaContext }) {
                 src={'/world/tours/' + role + '.vtt'}
               />
             </video>
+            {!error && !started && (
+              <button
+                aria-label={'Play ' + label + ' welcome'}
+                className="it-play"
+                onClick={() => {
+                  if (video.current) video.current.play().catch(() => begin(true))
+                }}
+              >
+                <PlayCircle size={26} />
+                Play guide
+              </button>
+            )}
           </div>
           <div className="it-about">
             <p className="ew-kicker">
@@ -80,9 +101,13 @@ export default function Tours({ ctx }: { ctx: KiaContext }) {
             </p>
             <h2>{heading}</h2>
             <p>{description}</p>
+            <details className="it-transcript">
+              <summary>Read the transcript</summary>
+              <p>{transcripts[role]}</p>
+            </details>
             {error && (
               <p role="alert">
-                Video unavailable. You can still follow the steps below or{' '}
+                Video unavailable. You can still read the transcript or{' '}
                 <a href={'/world/tours/' + role + '.mp4'}>open the film</a>.
               </p>
             )}

@@ -93,3 +93,19 @@ export const guideByPage: Record<string, string> = {
   'sponsor-studio': 'brand',
   offers: 'host',
 }
+
+export const transcripts = {
+  guest:
+    'Welcome to iBloov Events. Let’s find something near you. Choose your city. Try the Music filter, or look for free events. Open an event and check the local time and venue. Enter a sample name and choose how many people are coming. Open My tickets, then View pass. Each guest gets a separate code.',
+  agency:
+    'Welcome to Agency studio. Start by choosing your client. Filter events by city, category and audience size. Save the search to see future matches for that client. Check the host’s preferences before you make an offer. Changing clients? Check the name at the top. Each client has separate deals.',
+  owner:
+    'Welcome. Choose New listing for your venue or experience. Add the location and describe what’s included. Set your capacity and choose how you charge. Block any dates you can’t host, then save your listing. Open Requests to review dates, check the group size and send a quote.',
+  host: 'Welcome, hosts. Choose Create event to start a draft. Name the event, pick your city and set a date. Add your guest count and budget, then compare spaces. Set a price, or keep it free. Check the details before you continue. Choose Create preview to manage your event from the host dashboard.',
+  brand:
+    'Welcome to Sponsor studio. Select your verified sample profile. Choose Create offer and describe what you’ll provide. Set the city, event category and minimum audience. List what you need in return, then publish your preview offer. Open Incoming requests. Check the event, then accept, counter or decline.',
+  promoter:
+    'Welcome to TribeMint. Open Events to promote. Find an event you love and check the commission terms. Choose Promote this event. Add your handle, channel and post name. Get your tracking link and test it with a preview booking. Check Your posts for visits, tickets and commissions. Payouts are off in this preview.',
+  aura: 'Welcome to AuraLink. Let’s plan a private gathering. Choose a date and place, then set your guest limit. Create a separate invite for each guest. Try it in this browser. Open Guest view to try a reply. Check who’s coming in your guest list. Save the event privately on AuraLink. Your guest list stays out of public view.',
+  door: 'Welcome to the door team. Check the event name before you start. Scan one code per person, even for a group. If the camera won’t open, type the ticket code and choose Check code. Already scanned? Pause and check with the host before admitting anyone. Offline scans are provisional. Reconcile them on this device when you reconnect.',
+}

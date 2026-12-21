@@ -46,8 +46,7 @@ function InviteArt({ event }: { event?: PrivateEvent }) {
       <h1>
         {event?.title || (
           <>
-            Keep it
-            <br />
+            Keep it <br />
             between us.
           </>
         )}
@@ -212,7 +211,7 @@ function Guest({ event: e, guest, commit }: Editor & { guest: PrivateInvite }) {
           Your reply is visible to the host. Only Going reserves a seat. Change your reply until the event
           starts.
         </small>
-        {guest.reply !== 'pending' && e.guestBookmark && (
+        {(guest.reply === 'yes' || guest.reply === 'maybe') && e.guestBookmark && (
           <AuraButton kind="invited" id={e.guestBookmark} title={e.title} />
         )}
         <small className="pv-help">
@@ -396,7 +395,12 @@ function Inbox({ ctx }: Props) {
         <LockKeyhole size={16} />
         Private · Guest preview
       </p>
-      <h2>My invitations</h2>
+      <div className="ew-row wrap">
+        <h2>My invitations</h2>
+        <button className="ew-line" onClick={() => ctx.go('/world/aura')}>
+          Events &amp; RSVPs
+        </button>
+      </div>
       <p>
         {matches.length
           ? 'Your latest reply to each active invitation in this browser.'
@@ -429,6 +433,9 @@ function PrivatePage({ ctx, hash }: Props & { hash: string }) {
     <section className="ew-shell ew-pad ew-stack">
       <h2>Invitation unavailable</h2>
       <p>This preview requires an active link in the browser that created the event.</p>
+      <button className="ew-line" onClick={() => ctx.go('/world/private?view=invited')}>
+        My invitations
+      </button>
     </section>
   )
   if (hash || ctx.q.has('invite')) {
