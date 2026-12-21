@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ArrowRight, CalendarDays, MapPin, ScanLine, Ticket, Users, Camera } from 'lucide-react'
 import { uid, money, localDate, calendar } from './data'
+import { SponsorPlacement } from './SponsorHub'
+import { CreatorBadge } from './Creator'
+import { ReferralNotice } from './Promote'
+import { attributeSale } from './PromoteCore'
 import { Sponsored } from './Market'
 function Pass({ ctx, t }: { ctx: PlanningContext; t: PassRecord }) {
   const [show, toggle] = useState(false),
@@ -227,9 +231,7 @@ function Door({ ctx }: { ctx: PlanningContext }) {
                 disabled={offline}
                 onClick={() => {
                   update({
-                    tickets: store.tickets.map((a) =>
-                      a.eventId === e.id ? { ...a, pending: false } : a,
-                    ),
+                    tickets: store.tickets.map((a) => (a.eventId === e.id ? { ...a, pending: false } : a)),
                   })
                   say('Reconciled with the local preview only.')
                 }}
@@ -342,6 +344,7 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
           {e.category} · {e.age === 'adult' ? '18+' : 'All ages'} · {e.city}
         </p>
         <h2>{e.title}</h2>
+        <CreatorBadge store={store} publicView />
         <p>{e.description}</p>
         <p className="ew-row">
           <CalendarDays size={19} />
@@ -351,12 +354,14 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
           <MapPin size={19} />
           {e.venue}, {e.city}
         </p>
+        <SponsorPlacement ctx={ctx} eventId={e.id} />
         <Sponsored ctx={ctx} eventId={e.id} />
       </div>
       <div className="ew-panel ew-stack">
         <p className="ew-kicker">
           <Ticket size={19} /> Preview only · No payment
         </p>
+        <ReferralNotice ctx={ctx} />
         {e.cancelled ? (
           <h3>Event cancelled</h3>
         ) : Date.parse(e.date) <= Date.now() ? (
@@ -383,21 +388,24 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
               ev.preventDefault()
               if (!name.trim() || count < 1 || count > left || Date.parse(e.date) <= Date.now()) return
               const order = uid(),
-                items = Array.from({ length: count }, (_, i): PassRecord => ({
-                  id: uid(),
-                  eventId: e.id,
-                  order,
-                  name: i ? 'Guest ' + (i + 1) : name.trim(),
-                  tier,
-                  status: 'valid',
-                  code: newCode(),
-                }))
+                items = Array.from(
+                  { length: count },
+                  (_, i): PassRecord => ({
+                    id: uid(),
+                    eventId: e.id,
+                    order,
+                    name: i ? 'Guest ' + (i + 1) : name.trim(),
+                    tier,
+                    status: 'valid',
+                    code: newCode(),
+                  }),
+                )
               update({
                 role: 'guest',
                 city: e.city,
                 selected: e.id,
                 interest: current.filter((x: string) => x !== e.id),
-                tickets: [...items, ...store.tickets],
+                ...attributeSale(store, e, ctx.q, items, price),
               })
               go('/world/tickets')
             }}

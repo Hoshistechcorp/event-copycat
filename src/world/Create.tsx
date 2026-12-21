@@ -5,10 +5,15 @@ import { getSpaces, venueBudget } from './SpaceHelpers'
 import { proposedPlan, quantity, categories } from './PlanHelpers'
 import type { Draft, PlanningContext } from './PlanningTypes'
 
+import { PromotionFields } from './Promote'
+import { launchPromotions } from './PromoteCore'
+import { CreatorBadge } from './Creator'
 const steps = ['The idea', 'Place & price', 'Review']
 const links = [
   ['Before', 'Booking requests', 'venues'],
-  ['Before', 'Sponsor offers', 'offers'],
+  ['Before', 'Sponsor marketplace', 'sponsors'],
+  ['Before', 'Sponsor inbox', 'offers'],
+  ['Before', 'Promoter performance', 'performance'],
   ['Before', 'Guest updates', 'inbox'],
   ['During', 'Door check-in', 'door'],
   ['During', 'Event room', 'room'],
@@ -57,7 +62,7 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
           space: selected.id,
           venue: '',
           ...(!newPlan && store.draft && selected.city !== store.draft.city
-            ? { budget: 0, price: 0, date: '' }
+            ? { budget: 0, price: 0, date: '', campaign: undefined }
             : {}),
           ...(budgetParam ? { budget: budgetParam } : {}),
           ...(hoursParam && hoursParam <= 24 ? { hours: hoursParam } : {}),
@@ -118,7 +123,7 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
       (r.unit !== 'hour' || r.duration === +d.hours),
   )
   const cost = quote
-    ? quote.quote ?? 0
+    ? (quote.quote ?? 0)
     : space
       ? space.price * (space.unit === 'guest' ? +d.capacity : space.unit === 'hour' ? +d.hours : 1)
       : 0
@@ -161,6 +166,15 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
             }}
           >
             {store.draft ? 'Resume draft' : 'Create event'} <ArrowRight size={18} />
+          </button>
+        </div>
+        <div className="ig-actions">
+          <CreatorBadge store={store} go={go} />
+          <button className="ew-line" onClick={() => selectEvent(e.id, 'sponsors')}>
+            Find sponsors <ArrowUpRight size={17} />
+          </button>
+          <button className="ew-line" onClick={() => selectEvent(e.id, 'performance')}>
+            TribeMint promotion <ArrowUpRight size={17} />
           </button>
         </div>
         <div className="ew-duo">
@@ -325,7 +339,9 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
           testRun: d.mode === 'Test Run',
           offers: d.age === 'adult' && d.offers,
         }))
+      const promotion = launchPromotions(store.promotion, items, d.campaign)
       update({
+        promotion,
         ...consume,
         ...(!differentDraft ? { draft: null } : {}),
         requests: store.requests.map((r) =>
@@ -413,7 +429,14 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
                   <select
                     value={d.city}
                     onChange={(e) =>
-                      edit({ city: e.target.value, space: '', price: 0, budget: 0, venue: '' })
+                      edit({
+                        city: e.target.value,
+                        space: '',
+                        price: 0,
+                        budget: 0,
+                        venue: '',
+                        campaign: undefined,
+                      })
                     }
                   >
                     {ctx.cityNames.map((n: string) => (
@@ -554,6 +577,13 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
                   onChange={(e) => edit({ price: e.target.value })}
                 />
               </label>
+              <PromotionFields
+                value={d.campaign}
+                onChange={(campaign) => edit({ campaign })}
+                price={Number(d.price)}
+                currency={currency}
+                available={d.age === 'adult' && d.mode !== 'Test Run'}
+              />
               {d.age === 'adult' ? (
                 <label className="ew-row">
                   <input
@@ -584,6 +614,14 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
                 {d.mode} · {d.repeat} {d.repeat === 1 ? 'session' : 'sessions'} ·{' '}
                 {money(+d.price, currency)} per guest
               </p>
+              {d.campaign?.enabled && (
+                <p>
+                  TribeMint ·{' '}
+                  {d.campaign.type === 'percent' ? d.campaign.rate + '%' : money(d.campaign.rate, currency)}{' '}
+                  per ticket ·{' '}
+                  {d.campaign.cap ? money(d.campaign.cap, currency) + ' cap per date' : 'No cap'}
+                </p>
+              )}
               <p>{d.offers ? 'Hosts decide which offers appear.' : 'Sponsor offers off.'}</p>
               <p>
                 This creates a local event.{' '}

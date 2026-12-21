@@ -703,6 +703,35 @@ export default function Market({ ctx }: { ctx: KiaContext }) {
               : 'Find local events and offer something guests will remember.'}
         </p>
       </section>
+      <div className="ig-actions ig-side">
+        {host ? (
+          <>
+            <button className="ew-primary" onClick={() => ctx.selectEvent(ctx.event.id, 'sponsors')}>
+              Browse sponsor offers <ArrowUpRight size={16} />
+            </button>
+            <button className="ew-line" onClick={() => ctx.go('/world/verification')}>
+              Creator verification
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="ew-primary"
+              onClick={() => ctx.go('/world/sponsor-studio?brand=' + encodeURIComponent(p.id))}
+            >
+              Publish an offer <ArrowUpRight size={16} />
+            </button>
+            <button
+              className="ew-line"
+              onClick={() =>
+                ctx.go('/world/sponsor-studio?view=requests&brand=' + encodeURIComponent(p.id))
+              }
+            >
+              Creator requests
+            </button>
+          </>
+        )}
+      </div>
       <div className="em-split em-tools">
         {host ? (
           <div>

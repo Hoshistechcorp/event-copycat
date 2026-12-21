@@ -28,6 +28,17 @@ import { directory } from './CityData'
 import type { KiaContext, PreviewStore, PreviewEvent } from './KiaContext'
 import './world.css'
 import { Orbit, GuideChat, Panel, EngineerGuide } from './Kia'
+import './growth.css'
+const SponsorHub = lazy(() => import('./SponsorHub'))
+const Creator = lazy(() => import('./Creator'))
+const Promote = lazy(() => import('./Promote'))
+const workspaces: Record<string, string> = {
+  sponsors: 'host',
+  'sponsor-studio': 'brand',
+  performance: 'host',
+  promote: 'promoter',
+  verification: 'host',
+}
 const RemoteMarket = lazy(() => import('./RemoteMarket'))
 const RemoteInbox = lazy(() => import('./RemoteInbox'))
 const Market = lazy(() => import('./Market')),
@@ -41,6 +52,7 @@ const roles = [
   ['owner', 'List a space', 'list'],
   ['brand', 'Sponsor events', 'brands'],
   ['agency', 'Manage clients', 'agency'],
+  ['promoter', 'Promote events', 'promote'],
   ['door', 'Check in guests', 'door'],
 ]
 const pages = [
@@ -49,6 +61,11 @@ const pages = [
   ['Venues & experiences', 'venues'],
   ['Plan an event', 'create'],
   ['Host dashboard', 'host'],
+  ['Sponsor marketplace', 'sponsors'],
+  ['Publish offers', 'sponsor-studio'],
+  ['Creator verification', 'verification'],
+  ['Promoter performance', 'performance'],
+  ['Events to promote', 'promote'],
   ['Sponsor inbox', 'offers'],
   ['Messages', 'inbox'],
   ['Event room', 'room'],
@@ -132,7 +149,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
   const page = pathname.startsWith('/world/') ? pathname.split('/')[2] || 'home' : 'home',
     q = new URLSearchParams(search)
   const city = store.city,
-    role = store.role,
+    role = workspaces[page] || (page === 'event' && q.has('ref') ? 'guest' : store.role),
     all: PreviewEvent[] = [...store.events, ...samples(store.epoch)],
     events = all.filter((e) => !e.private && !e.cancelled)
   const event =
@@ -154,6 +171,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
   }
   const visitPage = (p: string) => {
     const routeRole: Record<string, string> = {
+      ...workspaces,
       discover: 'guest',
       tickets: 'guest',
       host: 'host',
@@ -215,13 +233,26 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
     if (page === 'integrations') return <EngineerGuide ctx={ctx} />
     if (
       q.has('id') &&
-      ['event', 'door', 'inbox', 'after', 'host', 'offers', 'room'].includes(page) &&
+      [
+        'event',
+        'door',
+        'inbox',
+        'after',
+        'host',
+        'offers',
+        'room',
+        'sponsors',
+        'performance',
+        'promote',
+      ].includes(page) &&
       !all.some((o) => o.id === q.get('id'))
     )
       return (
         <section className="ew-shell ew-pad ew-stack">
           <h2>Event unavailable</h2>
-          <p>That event is no longer available in this browser.</p>
+          <p>
+            This listing isn’t available in this browser. Custom previews stay on the organizer’s device.
+          </p>
           <button className="ew-primary" onClick={() => visitPage('discover')}>
             Browse events
           </button>
@@ -251,6 +282,9 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
           </div>
         </div>
       )
+    if (page === 'verification') return <Creator ctx={ctx} />
+    if (page === 'sponsors' || page === 'sponsor-studio') return <SponsorHub ctx={ctx} />
+    if (page === 'promote' || page === 'performance') return <Promote ctx={ctx} />
     if (['event', 'tickets', 'door'].includes(page)) return <Book ctx={ctx} />
     if (['create', 'host'].includes(page)) return <Create ctx={ctx} />
     if (['list', 'venues'].includes(page)) return <Spaces ctx={ctx} />
@@ -277,7 +311,8 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
               ['Discover', 'discover'],
               ['Venues', 'venues'],
               ['Host', 'host'],
-              ['Sponsor', 'brands'],
+              ['Sponsors', 'sponsors'],
+              ['Promote', 'promote'],
             ].map(([name, p]) => (
               <button
                 key={p}
@@ -286,8 +321,9 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
                     {
                       discover: ['discover', 'home', 'event'],
                       venues: ['list', 'venues'],
-                      host: ['host', 'create', 'door'],
-                      brands: ['offers', 'agency', 'brands'],
+                      host: ['host', 'create', 'door', 'verification'],
+                      sponsors: ['offers', 'agency', 'brands', 'sponsors', 'sponsor-studio'],
+                      promote: ['promote', 'performance'],
                     } as Record<string, string[]>
                   )[p].includes(page)
                     ? 'page'
@@ -422,6 +458,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
                           owner: 'Venue owner',
                           brand: 'Brand',
                           agency: 'Agency',
+                          promoter: 'Influencer',
                           door: 'Door staff',
                         }[k]
                       }
@@ -706,11 +743,30 @@ function Discover({ ctx }: { ctx: KiaContext }) {
           </div>
         )}
       </section>
+      <section className="ew-shell ig-band">
+        <p className="ew-kicker">Partnerships</p>
+        <h2>Give your event a team.</h2>
+        <div className="ig-choices">
+          {[
+            ['sponsors', 'For hosts', 'Find a sponsor', 'london'],
+            ['sponsor-studio', 'For brands', 'Publish an offer', 'dinner'],
+            ['promote', 'For influencers', 'Promote tickets', 'dubai'],
+          ].map(([p, k, t, film]) => (
+            <button key={p} onClick={() => ctx.visitPage(p)}>
+              <img loading="lazy" alt="" src={'/world/' + film + '.jpg'} />
+              <small>{k}</small>
+              <strong>
+                {t} <ArrowUpRight size={24} />
+              </strong>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="ew-banner">
         <div className="ew-shell ew-pad">
           <p className="ew-kicker">Make it yours</p>
           <h2>Bring the room together.</h2>
-          {roles.slice(1, 5).map(([r, n, p], i) => (
+          {roles.slice(1, 6).map(([r, n, p], i) => (
             <button
               key={r}
               onClick={() => {

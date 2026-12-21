@@ -1,0 +1,328 @@
+.ew .ig-actions,
+.ig-author,
+.ig-summary,
+.ig-profile p,
+.ig-proof,
+.ig-bridge,
+.ig-choices strong,
+.ew .ig-badge,
+.ig-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ew .ig-actions {
+  gap: 10px;
+}
+.ew .ig-badge,
+.ig-author,
+.ew .ig-use {
+  font-size: 14px;
+  font-weight: 760;
+  border-radius: 30px;
+  background: #e9efff;
+  color: #0b3baf;
+  padding: 10px 15px;
+  width: fit-content;
+  min-height: 44px;
+  gap: 7px;
+}
+.ew .ig-author {
+  background: #eff6e2;
+  color: #295041;
+  padding: 11px 17px;
+}
+.ig-author span {
+  font-size: 13px;
+}
+.ig-profile {
+  position: relative;
+  isolation: isolate;
+  border-radius: 28px;
+  background: #101638;
+  color: white;
+  overflow: hidden;
+  padding: clamp(24px, 4.6vw, 80px);
+  display: grid;
+  gap: 26px;
+}
+.ig-profile::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  z-index: -2;
+  background:
+    linear-gradient(96deg, #080d32 9%, #112966eb 55%, #11339155),
+    url('/world/makers.jpg') center/cover;
+}
+.ig-profile p {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffcc73;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ew .ig-profile h1 {
+  font-size: clamp(40px, 6vw, 91px);
+  line-height: 0.97;
+  max-width: 13ch;
+  color: white;
+}
+.ig-profile h1 svg {
+  display: inline;
+  margin-left: 12px;
+  vertical-align: baseline;
+  color: var(--g);
+}
+.ig-bands {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.ig-bands i {
+  position: absolute;
+  top: 2%;
+  left: 62%;
+  width: 34%;
+  height: 100%;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+  transform: rotate(-35deg);
+}
+.ig-bands i:nth-child(2) {
+  transform: rotate(45deg);
+  border-color: #ffbd54a8;
+}
+.ig-bands i:last-child {
+  transform: rotate(12deg);
+}
+.ig-summary {
+  font-size: 15px;
+  font-weight: 650;
+}
+.ig-summary strong {
+  background: white;
+  color: var(--i);
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+.ig-checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: clamp(28px, 6vw, 94px);
+  margin-block: 18px;
+}
+.ew .ig-checks h2 {
+  margin: 14px 0;
+}
+.ig-checks p:not(.ew-kicker) {
+  max-width: 54ch;
+  color: var(--t);
+}
+.ig-evidence {
+  display: grid;
+  gap: 2px;
+  margin: 24px 0;
+}
+.ig-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--hair);
+  padding: 19px 0;
+}
+.ig-step > span {
+  display: grid;
+  place-items: center;
+  background: #eef0f6;
+  color: var(--i);
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+}
+.ig-step small,
+.ig-bridge small {
+  display: block;
+  margin-top: 4px;
+  color: var(--t);
+}
+.ig-done {
+  color: #126041;
+  font-size: 14px;
+  font-weight: 740;
+  gap: 6px;
+}
+.ig-done button {
+  padding: 12px;
+}
+.ig-review {
+  border-top: 1px solid var(--hair);
+  padding-top: 22px;
+  gap: 14px;
+}
+.ew .ig-review select {
+  min-height: 44px;
+  max-width: 100%;
+  background: var(--p);
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  padding: 9px;
+}
+.ig-proof {
+  justify-content: space-between;
+  font-size: 14px;
+  padding-block: 5px;
+}
+.ig-proof b {
+  color: #126041;
+}
+.ig-side {
+  margin: 20px 0;
+}
+.ig-choices {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 28px;
+}
+.ew .ig-band {
+  padding-block: 24px 64px;
+}
+.ew .ig-band h2 {
+  margin-top: 14px;
+}
+.ew .ig-choices button {
+  color: white;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: hidden;
+  align-items: start;
+  justify-content: end;
+  padding: clamp(15px, 2.1vw, 36px);
+  border-radius: 24px;
+  aspect-ratio: 1.3;
+  text-align: left;
+  gap: 8px;
+  background: #101638;
+}
+.ig-choices button:before,
+.ig-choices img {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.9s cubic-bezier(0.15, 0.7, 0.2, 1);
+}
+.ig-choices button:before {
+  z-index: -1;
+  background: linear-gradient(0deg, #060b2aea, #0c153330 80%);
+}
+.ig-choices button:hover img {
+  transform: scale(1.06);
+}
+.ig-choices small {
+  color: #ffce79;
+  font-weight: 740;
+}
+.ig-choices strong {
+  font: 700 clamp(23px, 2.3vw, 42px) / 1 var(--headline);
+  letter-spacing: -0.04em;
+  justify-content: space-between;
+  width: 100%;
+  gap: 7px;
+}
+.ig-bridge {
+  background: #122d28;
+  color: white;
+  border-radius: 20px;
+  padding: 20px;
+  justify-content: space-between;
+  width: 100%;
+  margin: 8px auto;
+  align-self: stretch;
+}
+.ig-bridge > div {
+  flex: 1 1 200px;
+}
+.ig-bridge strong {
+  font: 760 24px/1 var(--headline);
+  letter-spacing: -0.05em;
+}
+.ig-bridge small {
+  color: #e0eee9;
+}
+.ew .ig-bridge a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  background: #d3fa35;
+  color: #112c25;
+  padding: 12px 17px;
+  font-size: 14px;
+  border-radius: 24px;
+  font-weight: 750;
+}
+.ew .ig-bridge a:hover {
+  background: white;
+}
+@media (max-width: 1060px) {
+  .ew .ew-desktop {
+    gap: 3px;
+  }
+  .ew .ew-desktop button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 860px) {
+  .ig-checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ig-choices {
+    grid-template-columns: 1fr;
+  }
+  .ew .ig-choices button {
+    width: 100%;
+    aspect-ratio: 2.2;
+    min-height: 162px;
+  }
+  .ig-choices strong {
+    font-size: 29px;
+  }
+}
+@media (max-width: 610px) {
+  .ig-step {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ig-step > :last-child {
+    grid-column: 2;
+  }
+  .ig-summary {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .ig-bands {
+    opacity: 0.5;
+  }
+  .ew .ig-actions button {
+    flex: 1 1 180px;
+    justify-content: center;
+  }
+  .ig-profile {
+    border-radius: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ig-choices button:hover img {
+    transform: none;
+  }
+}

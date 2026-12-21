@@ -41,6 +41,26 @@ export function Guide({ ctx }: { ctx: KiaContext }) {
             </div>
           ))}
       </div>
+      <div className="ew-panel ew-stack">
+        <h3>Partnerships &amp; promotion</h3>
+        <p>
+          Try either side in one browser. Use sample evidence only. Each request carries event details and
+          aggregate attendance, never the guest list.
+        </p>
+        <div className="ig-actions">
+          {[
+            ['Verify creator', 'verification'],
+            ['Browse offers', 'sponsors'],
+            ['Publish an offer', 'sponsor-studio'],
+            ['Promote events', 'promote'],
+            ['Track commissions', 'performance'],
+          ].map(([label, id]) => (
+            <button key={id} className="ew-line" onClick={() => ctx.visitPage(id)}>
+              {label} <ArrowUpRight size={16} />
+            </button>
+          ))}
+        </div>
+      </div>
       <h3>Build reports</h3>
       <p>Local preview · {seen.length} of 6 phases reviewed by you. Ticks track your own walkthrough.</p>
       <progress style={{ width: '100%', accentColor: '#1145d4' }} max={6} value={seen.length} />

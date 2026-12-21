@@ -1,3 +1,6 @@
+import type { Campaign, PromotionState } from './PromoteCore'
+import type { SponsorData } from './SponsorCore'
+import type { Checks } from './CreatorCore'
 import type { MarketState } from './MarketCore'
 import type { CityLookup, Request, Space } from './SpaceHelpers'
 
@@ -5,6 +8,10 @@ export type PassRecord = {
   id: string
   eventId: string
   order?: string
+  referrer_id?: string
+  referral_code?: string
+  utm_source?: string
+  utm_content?: string
   tier: string
   code: string
   status: 'used' | 'transferred' | 'valid' | 'cancelled'
@@ -15,6 +22,7 @@ export type PassRecord = {
 
 export type Draft = {
   draftId?: string
+  campaign?: Campaign
   city: string
   title: string
   category: string
@@ -50,6 +58,9 @@ type Listing = Pick<
 
 type PlanningStore = {
   market?: MarketState
+  sponsorship?: SponsorData
+  verification?: Checks
+  promotion?: PromotionState
   tickets: PassRecord[]
   events: Listing[]
   spaces: Space[]

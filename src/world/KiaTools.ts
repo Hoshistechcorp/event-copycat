@@ -15,8 +15,13 @@ export type Reply = {
   ai?: boolean
 }
 export const publicRoute =
-  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations)$/
+  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations|sponsors|sponsor-studio|verification|promote|performance)$/
 const routes: Record<string, string> = {
+  sponsors: 'host',
+  'sponsor-studio': 'brand',
+  verification: 'host',
+  performance: 'host',
+  promote: 'promoter',
   discover: 'guest',
   tickets: 'guest',
   event: 'guest',
@@ -152,6 +157,50 @@ export function localReply(ctx: KiaContext, question: string): Reply {
         currency +
         '. I won’t guess an exchange rate.',
       [],
+    )
+  if (
+    /\b(verify|verified|verification|creator badge|identity check)\b/.test(q) &&
+    !/payment|ticket|bank transfer/.test(q)
+  )
+    return make(
+      'Use the creator profile to check identity, bank confirmation and 50 verified check-ins at one completed event. A reviewer must approve your application.',
+      [action('Creator verification', 'verification')],
+    )
+  if (
+    /promoter sales|commission budget|promoter performance|enable tribemint|set commission|promote my event|add influencers/.test(
+      q,
+    )
+  )
+    return make(
+      'Pick a paid event. Set a flat fee or 5–20% per ticket, then choose a cap. You can review attributed sales by creator and post.',
+      [action('Promoter performance', 'performance')],
+    )
+  if (
+    /tribe ?mint|influencer|promote (an |the |this )?event|promote tickets|referral link|promoter link/.test(
+      q,
+    )
+  )
+    return make(
+      'Choose an event and a channel. Make a separate link for each post and disclose that you can earn a commission.',
+      [action('Events to promote', 'promote'), action('Set a commission', 'performance')],
+    )
+  if (
+    /review creator requests|sponsor profile|publish (an? )?(sponsor |brand |sponsorship )?offer|offer sponsorship|list my offer/.test(
+      q,
+    )
+  )
+    return make(
+      'Create a sponsor profile, choose the cities, audience and budget, then review event proposals in Requests.',
+      [action('Sponsor studio', 'sponsor-studio')],
+    )
+  if (
+    /find (a )?sponsor|request (a )?sponsor|sponsor marketplace|browse (brand |sponsor )?offers|sponsorship request|apply for sponsorship/.test(
+      q,
+    )
+  )
+    return make(
+      'Select your event to see matching offers. Verify your creator profile before sending a request. The brand sees the proposal and aggregate numbers only.',
+      [action('Browse sponsor offers', 'sponsors'), action('Creator verification', 'verification')],
     )
   if (/\b(?:integrat\w*|engineer|mcp|api|developer)\b/.test(q))
     return make('Start with the service checks, then try the public event search in your MCP client.', [

@@ -1,0 +1,346 @@
+.ew .sp-hub {
+  gap: 24px;
+  padding-top: 26px;
+}
+.sp-hub * {
+  min-width: 0;
+}
+.ew .sp-intro {
+  border-radius: 28px;
+  background-size: cover;
+  background-position: 50% 39%;
+  color: white;
+  padding: clamp(28px, 4.5vw, 70px);
+  isolation: isolate;
+}
+.ew .sp-intro h1 {
+  font-size: clamp(46px, 6.7vw, 105px);
+  line-height: 0.96;
+  letter-spacing: -0.069em;
+  max-width: 950px;
+}
+.sp-intro em {
+  font-style: normal;
+  color: var(--g);
+}
+.ew .sp-intro .ew-kicker {
+  color: #ffcc73;
+  margin-bottom: 20px;
+}
+.ew .sp-intro p {
+  font-size: clamp(16px, 1.55vw, 22px);
+  margin-top: 12px;
+  max-width: 520px;
+  color: #fff;
+}
+.ew .sp-intro .ew-line {
+  margin-top: 26px;
+  background: var(--g);
+  border: 0;
+}
+.ew .sp-intro .ew-line:hover {
+  background: #ffd079;
+}
+.sp-hub .sp-nav,
+.sp-split,
+.sp-meta,
+.sp-meta span,
+.sp-filter,
+.sp-mark,
+.sp-who,
+.sp-slab b,
+.sp-checks,
+.sp-mark small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sp-hub .sp-nav,
+.sp-split,
+.sp-meta,
+.sp-checks {
+  flex-wrap: wrap;
+}
+.sp-split,
+.sp-who {
+  justify-content: space-between;
+}
+.sp-split,
+.sp-config {
+  gap: 18px;
+}
+.sp-hub .sp-nav {
+  border-bottom: 1px solid var(--hair);
+  gap: 8px 22px;
+}
+.ew .sp-nav button {
+  font-weight: 730;
+  color: var(--t);
+  min-height: 46px;
+  border-bottom: 3px solid transparent;
+}
+.ew .sp-nav button:nth-child(3) {
+  margin-left: auto;
+}
+.ew .sp-nav [aria-pressed='true'],
+.ew .sp-nav button:hover {
+  border-color: var(--b);
+  color: var(--b);
+}
+.ew .sp-hub .ew-panel {
+  padding: clamp(17px, 2vw, 30px);
+}
+.ew .sp-config {
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.sp-config > button {
+  justify-self: stretch;
+}
+.sp-filter {
+  font-size: 14px;
+  font-weight: 700;
+}
+.sp-filter select {
+  background: white;
+  border-radius: 20px;
+  min-height: 44px;
+  padding: 5px 15px;
+  border: 1px solid var(--hair);
+}
+.ew .sp-checks {
+  margin-top: 7px;
+}
+.ew .sp-checks label {
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  gap: 6px;
+}
+.sp-grid,
+.sp-columns,
+.sp-placement {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.sp-grid:has(> :nth-child(2):last-child),
+.sp-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.sp-grid:has(> :nth-child(2):last-child) {
+  align-items: stretch;
+}
+.sp-card {
+  border-radius: 24px;
+  padding: clamp(19px, 2vw, 28px);
+  background: white;
+  border: 1px solid var(--hair);
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.25s,
+    border-color 0.25s;
+}
+.ew .sp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sp-card:hover {
+    transform: translateY(-3px);
+    border-color: #93a9ea;
+  }
+}
+.sp-card .sp-bottom {
+  margin-top: auto;
+  padding-top: 7px;
+}
+.sp-bottom button {
+  width: 100%;
+}
+.sp-card p,
+.sp-meta,
+.sp-note,
+.sp-deal small {
+  color: #465267;
+}
+.sp-meta {
+  font-weight: 700;
+  font-size: 14px;
+}
+.sp-who {
+  text-align: left;
+  min-height: 48px;
+}
+.sp-who > svg {
+  flex: none;
+  color: var(--b);
+}
+.sp-who:hover strong {
+  color: var(--b);
+}
+.sp-mark > span:first-child {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--i);
+  color: white;
+  font: 750 18px var(--headline);
+  letter-spacing: -0.05em;
+  overflow: hidden;
+}
+.sp-mark > span:first-child[data-brand='dawn'] {
+  background: #ffca63;
+  color: #4c3610;
+}
+.sp-mark > span:first-child[data-brand='studio'] {
+  background: #c94431;
+  color: #fff;
+}
+.sp-mark > span:first-child[data-brand='pace'] {
+  background: #cdec88;
+  color: #293e11;
+}
+.sp-mark img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  background: white;
+}
+.sp-mark strong {
+  display: block;
+  line-height: 1.12;
+  font: 730 21px var(--headline);
+  letter-spacing: -0.04em;
+}
+.ew .sp-mark small {
+  font-size: 13px;
+  gap: 5px;
+  color: #47526b;
+  line-height: 1.25;
+}
+.sp-mark small svg {
+  color: var(--b);
+  flex: none;
+}
+.sp-token,
+.sp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #163aab;
+  background: #e8efff;
+  padding: 8px 13px;
+  border-radius: 15px;
+  font-size: 14px;
+  font-weight: 760;
+  align-self: flex-start;
+  width: fit-content;
+}
+.sp-card details,
+.sp-task {
+  padding: 13px 0;
+  border-block: 1px solid var(--hair);
+}
+.sp-hub summary {
+  color: var(--b);
+  font-weight: 690;
+  cursor: pointer;
+}
+.sp-task > * + *,
+.sp-card details p {
+  margin-top: 12px;
+}
+.ew .sp-profile {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) auto;
+  align-items: center;
+}
+.ew .sp-slab,
+.sp-success,
+.sp-note {
+  background: #eff3ff;
+  border-radius: 15px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+.ew .sp-slab b {
+  color: var(--b);
+}
+.ew .sp-deal a {
+  color: var(--b);
+  text-decoration: underline;
+}
+.ew .sp-success {
+  color: #20553f;
+  background: #e0f5e7;
+  font-weight: 680;
+}
+.ew .sp-note {
+  display: block;
+  border-left: 4px solid var(--g);
+  background: #fff7e9;
+}
+.ew .sp-placement {
+  grid-template-columns: 1fr;
+  margin-block: 17px;
+  text-align: left;
+}
+.sp-placement section {
+  display: grid;
+  gap: 12px;
+  background: #fff;
+  border-radius: 18px;
+  padding: 20px;
+  border: 1px solid var(--hair);
+  color: var(--i);
+}
+.ew .sp-placement section p {
+  color: #344261;
+}
+@media (max-width: 850px) {
+  .ew .sp-columns,
+  .ew .sp-config,
+  .ew .sp-profile,
+  .sp-grid:has(> :nth-child(2):last-child) {
+    grid-template-columns: 1fr;
+  }
+  .ew .sp-intro {
+    border-radius: 20px;
+  }
+  .ew .sp-hub {
+    gap: 16px;
+  }
+  .sp-hub .sp-nav {
+    gap: 5px 14px;
+  }
+  .ew .sp-nav button {
+    font-size: 14px;
+  }
+  .ew .sp-nav button:nth-child(3) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 520px) {
+  .ew .sp-hub .ew-pair,
+  .sp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ew .sp-intro {
+    padding: 24px 18px;
+  }
+  .ew .sp-intro .ew-kicker {
+    font-size: 10px;
+    letter-spacing: 0.07em;
+  }
+  .ew .sp-card .ew-primary {
+    padding-inline: 12px;
+  }
+}

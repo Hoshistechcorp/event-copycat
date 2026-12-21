@@ -22,10 +22,16 @@ import './kia.css'
 const base = serviceOrigin(import.meta.env.VITE_KIA_API_URL)
 const prompts: Record<string, string[]> = {
   guest: ['Find a free event', 'Plan a birthday for 40 guests', 'Where are my tickets?'],
-  host: ['Plan a wedding for 200 guests', 'Review sponsor offers', 'Send a reminder'],
+  host: [
+    'Plan a wedding for 200 guests',
+    'Find sponsors',
+    'Verify my creator profile',
+    'Track promoter sales',
+  ],
+  promoter: ['Promote an event', 'Track promoter sales', 'Find a free event'],
   door: ['Check in a guest', 'Where are my tickets?'],
   owner: ['List my venue', 'Find local events', 'Manage my space'],
-  brand: ['Find events to sponsor', 'Find a venue for 100 people', 'Review offers'],
+  brand: ['Publish a sponsor offer', 'Review creator requests', 'Find events to sponsor'],
   agency: ['Manage clients', 'Find events to sponsor', 'Compare spaces for 80 guests'],
 }
 export function Orbit() {
@@ -338,6 +344,7 @@ export function GuideChat({
                   {(
                     {
                       host: 'What are you planning?',
+                      promoter: 'Which event will you share?',
                       owner: 'How can I help with your space?',
                       agency: 'What does your client need?',
                       brand: 'Who would you like to reach?',
