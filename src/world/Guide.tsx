@@ -1,6 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
-import { ArrowUpRight, BookOpen, CheckCircle, Sparkles, X } from 'lucide-react'
-import { names } from './data'
+import { ArrowUpRight, BookOpen, Play, Code2 } from 'lucide-react'
 export const reports = [
   [
     'Tickets & entry',
@@ -52,12 +50,12 @@ export const reports = [
     'All roles',
     'Use Ask Kia or choose your path below. Mark each step you have tried.',
     'Role guides, progress saved on this device, phase notes and links to the original 84 user stories.',
-    'The built-in guide uses local suggestions. Generative replies require a signed-in user and the configured help service.',
+    'Kia searches the preview and prepares drafts locally. Generated replies require verified sign-in and the configured Kia service. MCP runs separately for authorized tools.',
     'Check each task on a phone, keyboard and desktop. Record failures before rollout.',
     'guide',
   ],
 ]
-const topics = [
+export const topics = [
   [
     'guest',
     'Find tickets',
@@ -180,6 +178,19 @@ export function Guide({ ctx }: any) {
       </p>
       <h2>Your event guide.</h2>
       <div className="ew-row wrap">
+        <button className="ew-primary" onClick={() => ctx.openKia('welcome')}>
+          <Play size={16} />
+          Watch the welcome · 0:29
+        </button>
+        <button className="ew-line" onClick={() => ctx.openKia('ask')}>
+          Ask Kia
+        </button>
+        <button className="ew-line" onClick={() => ctx.go('/world/integrations')}>
+          <Code2 size={16} />
+          Engineer guide
+        </button>
+      </div>
+      <div className="ew-row wrap">
         <p>Choose a role above to see its shortcuts.</p>
         <button className="ew-primary" onClick={() => ctx.go('/read-me')}>
           Original guide · 84 stories ↗
@@ -192,7 +203,7 @@ export function Guide({ ctx }: any) {
             <div className="ew-panel ew-stack" key={l}>
               <h3>{l}</h3>
               <p>{d}</p>
-              <button className="ew-line" onClick={() => ctx.go('/world/' + p)}>
+              <button className="ew-line" onClick={() => ctx.visitPage(p)}>
                 Try it <ArrowUpRight size={15} />
               </button>
             </div>
@@ -216,7 +227,7 @@ export function Guide({ ctx }: any) {
             <p>{measure}</p>
             <div className="ew-row wrap">
               {i !== 5 && (
-                <button className="ew-line" onClick={() => ctx.go('/world/' + p)}>
+                <button className="ew-line" onClick={() => ctx.visitPage(p)}>
                   Open feature
                 </button>
               )}
@@ -251,140 +262,5 @@ export function Guide({ ctx }: any) {
         </button>
       </div>
     </div>
-  )
-}
-export function GuideChat({ ctx, close }: any) {
-  const [q, type] = useState(''),
-    [answer, say] = useState(''),
-    [topic, chooseTopic] = useState<string[]>([]),
-    [busy, wait] = useState(false),
-    [remote, mode] = useState(false),
-    [url, set] = useState('')
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    d?.showModal()
-    return () => d?.close()
-  }, [])
-  const ask = async (s: string) => {
-    const words: string[] = s.toLowerCase().match(/[\p{L}]+/gu) || []
-    const rank = (t: string[]) =>
-      words.reduce(
-        (a, w) => a + (w.length > 1 && t[4].split(' ').includes(w) ? 2 : 0),
-        t[0] === ctx.role?.toString() ? 0.3 : 0,
-      )
-    const t = [...topics].sort((a, b) => rank(b) - rank(a))[0]
-    const city = (ctx.cityNames || names).find((n: string) => s.toLowerCase().includes(n.toLowerCase())),
-      size = s.match(/(\d{1,6})\s*(people|person|guest|attendee|seat)/i)?.[1]
-    const chosen = size && /host|plan|organize|wedding|party|create/i.test(s) ? topics[2] : t
-    const path = '/world/' + chosen[3] + (size ? '?size=' + size : '')
-    if (rank(t) < 1) {
-      say('I can help with tickets, venues, hosting or sponsors. Which one do you need?')
-      chooseTopic([])
-      return
-    }
-    chooseTopic(chosen)
-    set(path)
-    say(chosen[2])
-    mode(false)
-    if (city) ctx.setCity(city)
-    const base = import.meta.env.VITE_EVENTS_API_URL
-    if (base?.startsWith('https://') && ctx.session?.access_token) {
-      wait(true)
-      try {
-        const r = await fetch(base.replace(/\/$/, '') + '/v1/guide', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + ctx.session.access_token,
-          },
-          body: JSON.stringify({ question: s, city: city || ctx.city, role: ctx.role }),
-          signal: AbortSignal.timeout(9000),
-        })
-        if (r.ok) {
-          const v = await r.json()
-          if (v.answer) {
-            say(v.answer)
-            mode(true)
-          }
-        }
-      } catch {
-      } finally {
-        wait(false)
-      }
-    }
-  }
-  return (
-    <dialog className="ew-kia" ref={ref} onCancel={close}>
-      <div className="ew-stack">
-        <div className="ew-row">
-          <h3>Ask Kia</h3>
-          <button aria-label="Close guide" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <p>What would you like to do in {ctx.city}?</p>
-        <div className="ew-row wrap">
-          {topics
-            .filter((t) => t[0] === ctx.role)
-            .slice(0, 3)
-            .map((t) => (
-              <button
-                key={t[1]}
-                className="ew-line"
-                onClick={() => {
-                  chooseTopic(t)
-                  say(t[2])
-                  set('/world/' + t[3])
-                  mode(false)
-                }}
-              >
-                {t[1]}
-              </button>
-            ))}
-        </div>
-        <form
-          className="ew-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            ask(q)
-          }}
-        >
-          <input
-            aria-label="Question for Kia"
-            placeholder="Plan a wedding for 200 guests"
-            required
-            maxLength={280}
-            value={q}
-            onChange={(e) => type(e.target.value)}
-          />
-          <button disabled={busy} className="ew-primary">
-            {busy ? 'Thinking…' : 'Ask Kia'} <Sparkles size={16} />
-          </button>
-        </form>
-        <small>
-          {remote
-            ? 'AI reply · Check important details'
-            : import.meta.env.VITE_EVENTS_API_URL && ctx.session
-              ? 'Guide with optional AI · Avoid sensitive details'
-              : 'Built-in guidance · AI service offline'}
-        </small>
-        <p role="status">{answer}</p>
-        {!!topic.length && (
-          <button
-            className="ew-line"
-            onClick={() => {
-              ctx.setRole(topic[0])
-              ctx.go(url)
-            }}
-          >
-            {topic[1]} ↗
-          </button>
-        )}
-        <button className="ew-text" onClick={() => ctx.go('/world/guide')}>
-          Full guide & reports
-        </button>
-      </div>
-    </dialog>
   )
 }

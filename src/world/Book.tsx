@@ -3,19 +3,30 @@ import { QRCodeSVG } from 'qrcode.react'
 import { ArrowRight, CalendarDays, MapPin, ScanLine, Ticket, Users, Camera } from 'lucide-react'
 import { uid, money, localDate, calendar } from './data'
 import { Sponsored } from './Market'
+// Keep preview links scoped to the chosen event and individual group member.
+export function visitPass(ctx: any, eventId: string, passId: string, path: 'after' | 'inbox' | 'room') {
+  const ticket = ctx.store.tickets.find((t: any) => t.id === passId && t.eventId === eventId)
+  const event = ctx.all.find((e: any) => e.id === eventId)
+  if (!event || event.cancelled || !ticket || !['used', 'valid'].includes(ticket.status)) return
+  if (path === 'after' && (ticket.status !== 'used' || ticket.pending)) return
+  ctx.update({ role: 'guest', selected: eventId, city: event.city })
+  ctx.go('/world/' + path + '?' + new URLSearchParams({ id: eventId, pass: passId }).toString())
+}
 function Pass({ ctx, t }: any) {
   const [show, toggle] = useState(false),
     [to, send] = useState('')
-  const { store, update, selectEvent, all } = ctx,
+  const { store, update, all } = ctx,
     e = all.find((s: any) => s.id === t.eventId)
   if (!e) return null
+  const accessible = !e.cancelled && ['used', 'valid'].includes(t.status)
+  const after = t.status === 'used' && !t.pending
   const change = (v: any) =>
     update({ tickets: store.tickets.map((o: any) => (o.id === t.id ? { ...t, ...v } : o)) })
   return (
     <article className="ew-panel ew-stack">
       <p className="ew-kicker">
         <Ticket size={16} />
-        {t.status} · {t.tier}
+        {t.pending ? 'Provisional entry' : t.status} · {t.tier}
       </p>
       <h3>{e.title}</h3>
       <p>
@@ -23,16 +34,26 @@ function Pass({ ctx, t }: any) {
       </p>
       <div className="ew-row">
         <strong>{t.name}</strong>
-        <button className="ew-line" onClick={() => toggle(!show)}>
+        <button
+          className="ew-line"
+          aria-expanded={show}
+          aria-label={(show ? 'Close pass' : 'View pass') + ' for ' + t.name + ' · ' + e.title}
+          onClick={() => toggle(!show)}
+        >
           {show ? 'Close pass' : 'View pass'}
         </button>
       </div>
       {show && (
         <>
-          {t.status === 'valid' && (
+          {accessible && t.status === 'valid' && (
             <>
               <div className="ew-qr">
-                <QRCodeSVG value={t.code} size={150} />
+                <QRCodeSVG
+                  value={t.code}
+                  size={160}
+                  marginSize={4}
+                  title={'Preview admission for ' + t.name}
+                />
                 <strong>Preview only</strong>
                 <code>{t.code}</code>
               </div>
@@ -51,37 +72,53 @@ function Pass({ ctx, t }: any) {
                     <input required maxLength={48} value={to} onChange={(e) => send(e.target.value)} />
                   </label>
                   <small>Practice on this device. Transferring retires this code.</small>
-                  <button className="ew-primary">Start preview transfer</button>
+                  <button className="ew-primary" disabled={!to.trim()}>
+                    Start preview transfer
+                  </button>
                 </form>
               </details>
             </>
           )}
-          {t.status === 'transferred' && (
-            <button
-              className="ew-line"
-              onClick={() => change({ status: 'valid', name: t.to, code: newCode() })}
-            >
+          {!e.cancelled && t.status === 'transferred' && (
+            <button className="ew-line" onClick={() => change(claimTransfer(t))}>
               Simulate claim by {t.to}
             </button>
           )}
-          <button className="ew-line" onClick={() => calendar(e)}>
-            Add to calendar
-          </button>
-          <button className="ew-line" onClick={() => selectEvent(e.id, 'inbox')}>
-            Private question
-          </button>
-          <button
-            className="ew-primary"
-            onClick={() => selectEvent(e.id, t.status === 'used' ? 'after' : 'room')}
-          >
-            {t.status === 'used' ? 'After the event' : 'Event room'} <ArrowRight size={17} />
-          </button>
+          {accessible && (
+            <>
+              <button className="ew-line" onClick={() => calendar(e)}>
+                Add to calendar
+              </button>
+              {e.age === 'adult' && (
+                <button className="ew-line" onClick={() => visitPass(ctx, e.id, t.id, 'inbox')}>
+                  Private question
+                </button>
+              )}
+              {t.pending && (
+                <p role="status">Your entry is provisional. Feedback opens after reconciliation.</p>
+              )}
+              <button
+                className="ew-primary"
+                onClick={() =>
+                  visitPass(ctx, e.id, t.id, after ? 'after' : e.age === 'adult' ? 'room' : 'inbox')
+                }
+              >
+                {after ? 'After the event' : e.age === 'adult' ? 'Event room' : 'Host updates'}{' '}
+                <ArrowRight size={17} />
+              </button>
+            </>
+          )}
         </>
       )}
     </article>
   )
 }
 const newCode = () => 'DEMO-' + uid().slice(0, 13).toUpperCase()
+// A transfer starts a new identity so private replies and visibility choices stay with the original holder.
+export function claimTransfer(t: any) {
+  if (t.status !== 'transferred' || !t.to?.trim()) throw Error('No pending transfer.')
+  return { id: uid(), status: 'valid', name: t.to.trim(), to: undefined, code: newCode() }
+}
 function Door({ ctx }: any) {
   const { store, event: e, update, role } = ctx
   const [value, set] = useState(''),
@@ -91,9 +128,10 @@ function Door({ ctx }: any) {
   const t = store.tickets.filter((t: any) => t.eventId === e.id),
     used = t.filter((t: any) => t.status === 'used')
   const pending = used.filter((t: any) => t.pending)
+  const admitted = used.find((t: any) => !t.pending)
   const verify = (v: string) => {
     const seat = t.find((a: any) => a.code && a.code === v.trim().toUpperCase())
-    if (!seat || !['valid', 'used'].includes(seat.status)) {
+    if (e.cancelled || !seat || !['valid', 'used'].includes(seat.status)) {
       say('Unknown or inactive pass for this event.')
       return
     }
@@ -155,7 +193,11 @@ function Door({ ctx }: any) {
         Door preview · {e.city}
       </p>
       <h2>{e.title}</h2>
-      {!['door', 'host'].includes(role) ? (
+      {e.cancelled ? (
+        <p role="status" className="ew-alert">
+          Event cancelled. Entry is closed.
+        </p>
+      ) : !['door', 'host'].includes(role) ? (
         <button className="ew-primary" onClick={() => ctx.setRole('door')}>
           Try door staff view
         </button>
@@ -221,15 +263,11 @@ function Door({ ctx }: any) {
                   {s.name} · {s.status === 'used' ? 'Scan again' : 'Scan'}
                 </button>
               ))}
-            <button
-              className="ew-primary"
-              onClick={() => {
-                ctx.setRole('guest')
-                ctx.go('/world/after')
-              }}
-            >
-              See guest follow-up
-            </button>
+            {admitted && (
+              <button className="ew-primary" onClick={() => visitPass(ctx, e.id, admitted.id, 'after')}>
+                See guest follow-up
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -243,6 +281,8 @@ export default function Book({ ctx }: any) {
     [tier, choice] = useState('General')
   const seats = store.tickets.filter((o: any) => o.eventId === e.id && o.status !== 'cancelled')
   const left = Math.max(0, e.capacity - seats.length)
+  const activeSeat = seats.find((t: any) => ['used', 'valid'].includes(t.status))
+  const count = Math.min(qty, 10, left)
   const current = store.interest || [],
     waiting = current.includes(e.id)
   if (ctx.page === 'door') return <Door ctx={ctx} />
@@ -354,9 +394,9 @@ export default function Book({ ctx }: any) {
             className="ew-form"
             onSubmit={(ev) => {
               ev.preventDefault()
-              if (!name.trim() || qty > left) return
+              if (!name.trim() || count < 1 || count > left || Date.parse(e.date) <= Date.now()) return
               const order = uid(),
-                items = Array.from({ length: qty }, (_, i) => ({
+                items = Array.from({ length: count }, (_, i) => ({
                   id: uid(),
                   eventId: e.id,
                   order,
@@ -365,7 +405,13 @@ export default function Book({ ctx }: any) {
                   status: 'valid',
                   code: newCode(),
                 }))
-              update({ role: 'guest', selected: e.id, tickets: [...items, ...store.tickets] })
+              update({
+                role: 'guest',
+                city: e.city,
+                selected: e.id,
+                interest: current.filter((x: string) => x !== e.id),
+                tickets: [...items, ...store.tickets],
+              })
               go('/world/tickets')
             }}
           >
@@ -391,29 +437,42 @@ export default function Book({ ctx }: any) {
             )}
             <label>
               Guests including you
-              <select value={qty} onChange={(ev) => n(+ev.target.value)}>
+              <select value={count} onChange={(ev) => n(+ev.target.value)}>
                 {Array.from({ length: Math.min(left, 10) }, (_, i) => (
                   <option key={i}>{i + 1}</option>
                 ))}
               </select>
             </label>
-            <strong>
-              {qty} × {money(price, e.currency)} · {money(price * qty, e.currency)}
+            <strong aria-live="polite">
+              {price === 0
+                ? count === 1
+                  ? 'One free place'
+                  : count + ' free places'
+                : count +
+                  ' × ' +
+                  money(price, e.currency) +
+                  ' · ' +
+                  money((Math.round(price * scale) * count) / scale, e.currency)}
             </strong>
-            <button className="ew-primary">
-              Get {qty} preview {qty === 1 ? 'pass' : 'passes'} <ArrowRight size={18} />
+            <button className="ew-primary" disabled={!name.trim()}>
+              Get {count} preview {count === 1 ? 'pass' : 'passes'} <ArrowRight size={18} />
             </button>
           </form>
         )}
-        {seats.length > 0 && (
-          <button className="ew-line" onClick={() => go('/world/room')}>
+        {!e.cancelled && activeSeat && (
+          <button
+            className="ew-line"
+            onClick={() => visitPass(ctx, e.id, activeSeat.id, e.age === 'adult' ? 'room' : 'inbox')}
+          >
             <Users size={18} />
-            Enter event room
+            {e.age === 'adult' ? 'Enter event room' : 'Host updates'}
           </button>
         )}
-        <button className="ew-text" onClick={() => calendar(e)}>
-          Add to calendar ↓
-        </button>
+        {!e.cancelled && !e.interest && (
+          <button className="ew-text" onClick={() => calendar(e)}>
+            Add to calendar ↓
+          </button>
+        )}
         <small>Sample listings and passes are for testing here. No admission at a real venue.</small>
       </div>
     </div>

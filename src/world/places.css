@@ -9,7 +9,7 @@
   overflow-wrap: anywhere;
   color: var(--ep-i);
   font:
-    500 16px/1.46 Figtree,
+    500 16px/1.46 EWText,
     Inter,
     sans-serif;
 }
@@ -28,7 +28,7 @@
 }
 .ep-places h1,
 .ep-places h3 {
-  font-family: var(--headline, 'Bricolage Grotesque'), Figtree, sans-serif;
+  font-family: var(--headline, 'Bricolage Grotesque'), EWText, sans-serif;
   line-height: 1.03;
   letter-spacing: -0.045em;
   font-weight: 740;
@@ -413,4 +413,20 @@
   .ep-filter {
     grid-template-columns: 1fr;
   }
+}
+.ep-places .ep-filter-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.ep-places .ep-filter-event input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  flex: none;
+}
+.ep-places .ep-nav > div button {
+  min-height: 44px;
 }

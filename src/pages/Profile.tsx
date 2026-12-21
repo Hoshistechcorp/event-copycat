@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -66,32 +66,41 @@ const Profile = () => {
   const [displayName, setDisplayName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [accountType, setAccountType] = useState<AccountType>("attendee");
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (authLoading) return;
+    if (!user) {
+      navigate("/signin", { replace: true });
+      return;
+    }
+    let cancelled = false;
+    setLoadingProfile(true);
     const fetchProfile = async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_name, avatar_url")
-        .eq("user_id", user.id)
-        .single();
-
-      if (data) {
+      try {
+        const { data, error } = await supabase.from("profiles")
+          .select("display_name, avatar_url").eq("user_id", user.id).single();
+        if (cancelled) return;
+        if (error || !data) throw error;
         setDisplayName(data.display_name || "");
         setAvatarUrl(data.avatar_url);
+        setAccountType(user.user_metadata?.account_type || "attendee");
+        setLoadingProfile(false);
+      } catch {
+        if (cancelled) return;
+        toast({ title: "Couldn’t load your profile. Try again.", variant: "destructive" });
+        navigate("/", { replace: true });
       }
-      setAccountType(user.user_metadata?.account_type || "attendee");
-      setLoadingProfile(false);
     };
+    void fetchProfile();
+    return () => { cancelled = true; };
+  }, [authLoading, user?.id, navigate, toast]);
 
-    fetchProfile();
-  }, [user]);
-
-  if (!authLoading && !user) return <Navigate to="/signin" replace />;
+  useEffect(() => () => {
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview]);
 
   if (authLoading || loadingProfile) {
     return (
@@ -111,53 +120,62 @@ const Profile = () => {
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setAvatarFile(file);
-    setAvatarPreview(URL.createObjectURL(file));
-    // Immediate upload for snappy mobile UX
+    e.target.value = "";
+    if (!file || saving) return;
     setSaving(true);
-    const ext = file.name.split(".").pop();
-    const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-    const { error: uploadErr } = await supabase.storage
-      .from("avatars")
-      .upload(path, file, { upsert: true });
-    if (uploadErr) {
-      toast({ title: "Upload failed", description: uploadErr.message, variant: "destructive" });
+    try {
+      setAvatarPreview(URL.createObjectURL(file));
+      const ext = file.name.split(".").pop();
+      const path = `${user.id}/avatar-${crypto.randomUUID()}.${ext}`;
+      const { error: uploadErr } = await supabase.storage.from("avatars").upload(path, file);
+      if (uploadErr) throw uploadErr;
+      const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
+      const { error, data } = await supabase.from("profiles")
+        .update({ avatar_url: publicUrl }).eq("user_id", user.id).select("user_id").single();
+      if (error || !data) throw error;
+      setAvatarUrl(publicUrl);
+      toast({ title: "Profile picture updated" });
+    } catch {
+      toast({ title: "Couldn’t save your picture. Try again.", variant: "destructive" });
+    } finally {
+      setAvatarPreview(null);
       setSaving(false);
-      return;
     }
-    const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
-    const newUrl = urlData.publicUrl;
-    await supabase.from("profiles").update({ avatar_url: newUrl }).eq("user_id", user.id);
-    setAvatarUrl(newUrl);
-    setSaving(false);
-    toast({ title: "Profile picture updated" });
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
-    const { error: profileErr } = await supabase
-      .from("profiles")
-      .update({ display_name: displayName.trim() || null })
-      .eq("user_id", user.id);
-
-    if (profileErr) {
-      toast({ title: "Update failed", description: profileErr.message, variant: "destructive" });
+    let profileSaved = false;
+    try {
+      const { error, data } = await supabase.from("profiles")
+        .update({ display_name: displayName.trim() || null })
+        .eq("user_id", user.id).select("user_id").single();
+      if (error || !data) throw error;
+      profileSaved = true;
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { display_name: displayName.trim(), account_type: accountType },
+      });
+      if (authError) throw authError;
+      toast({ title: "Profile updated", description: "Your changes have been saved." });
+    } catch {
+      toast({
+        title: profileSaved ? "Profile saved. Try saving your account details again." : "Couldn’t save your profile. Try again.",
+        variant: "destructive",
+      });
+    } finally {
       setSaving(false);
-      return;
     }
-
-    await supabase.auth.updateUser({
-      data: { display_name: displayName.trim(), account_type: accountType },
-    });
-
-    toast({ title: "Profile updated", description: "Your changes have been saved." });
-    setSaving(false);
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate("/");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      navigate("/", { replace: true });
+    } catch {
+      toast({ title: "Couldn’t sign out. Try again.", variant: "destructive" });
+    }
   };
 
   return (
@@ -194,7 +212,7 @@ const Profile = () => {
                 >
                   <Camera className="h-4 w-4" />
                 </label>
-                <input id="avatar-upload" type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+                <input id="avatar-upload" type="file" accept="image/*" className="hidden" disabled={saving} onChange={handleAvatarChange} />
               </div>
               <div className="text-center sm:text-left flex-1 min-w-0">
                 <h2 className="text-lg sm:text-xl font-bold text-foreground truncate">{displayName || "Your Name"}</h2>

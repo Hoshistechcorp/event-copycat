@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { BadgeCheck, MapPin, ChevronDown, Search, Navigation, Calendar, SlidersHorizontal, ArrowLeft, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { BadgeCheck, MapPin, ChevronDown, Search, Heart, Calendar, SlidersHorizontal, ArrowLeft, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { allEvents, categories, locations, dateFilters, type EventCategory, type Location, type DateFilter } from "@/data/events";
+import { allEvents, categories, locations, dateFilters, type EventCategory, type DateFilter } from "@/data/events";
 import { useDbEvents } from "@/hooks/useDbEvents";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import event1 from "@/assets/event-1.jpg";
@@ -26,11 +27,52 @@ const bannerEvents = [
 
 const EVENTS_PER_PAGE = 8;
 
+// Use the same local calendar as the original listings. Monday starts the week.
+function matchesDate(item: { date_iso?: string; fullDate: string }, filter: DateFilter, now: Date) {
+  if (filter === "Any Date") return true;
+  const event = new Date(item.date_iso || item.fullDate.replace(/^[a-z]+,\s*/i, ""));
+  if (!Number.isFinite(event.getTime())) return false;
+  const offset = (now.getDay() + 6) % 7;
+  const day = (delta: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
+  if (filter === "Today") return event >= day(0) && event < day(1);
+  if (filter === "This Month") return event.getFullYear() === now.getFullYear() && event.getMonth() === now.getMonth();
+  const start = filter === "This Weekend" ? 5 - offset : -offset;
+  return event >= day(start) && event < day(7 - offset);
+}
+
+const visibleVenue = (item: { venue: string; location_reveal?: string }) => !item.location_reveal || item.location_reveal === "always";
+
 const Events = () => {
   const [activeCategory, setActiveCategory] = useState<EventCategory>("All");
-  const [selectedLocation, setSelectedLocation] = useState<Location>("All Locations");
+  const [selectedLocation, setSelectedLocation] = useState<string>("All Locations");
   const [selectedDate, setSelectedDate] = useState<DateFilter>("Any Date");
-  const [searchQuery, setSearchQuery] = useState("");
+  const { user } = useAuth();
+  const [params, changeParams] = useSearchParams();
+  const searchQuery = params.get("q")?.slice(0, 120) ?? "";
+  const setSearchQuery = (q: string) => {
+    const updated = new URLSearchParams(params);
+    if (q) updated.set("q", q);
+    else updated.delete("q");
+    changeParams(updated, { replace: true, preventScrollReset: true });
+  };
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const read = () => {
+      const prefix = "ibloov.legacy.saved." + (user?.id ?? "visitor") + ".";
+      try {
+        const ids = Object.keys(localStorage).filter(key => key.startsWith(prefix) && localStorage.getItem(key) === "1");
+        setSaved(new Set(ids.map(key => key.slice(prefix.length))));
+      } catch { setSaved(new Set()); }
+    };
+    read();
+    window.addEventListener("storage", read);
+    window.addEventListener("pageshow", read);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.removeEventListener("pageshow", read);
+    };
+  }, [user?.id]);
   const [locationOpen, setLocationOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [locationSearch, setLocationSearch] = useState("");
@@ -44,6 +86,14 @@ const Events = () => {
   const { data: dbEvents = [], isLoading } = useDbEvents();
 
   const combinedEvents = useMemo(() => [...dbEvents, ...allEvents], [dbEvents]);
+
+  useEffect(() => {
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setLocationOpen(false); setLocationSearch(""); setDateOpen(false); }
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -69,24 +119,21 @@ const Events = () => {
 
   useEffect(() => {
     setVisibleCount(EVENTS_PER_PAGE);
-  }, [activeCategory, selectedLocation, searchQuery, selectedDate]);
+  }, [activeCategory, selectedLocation, searchQuery, selectedDate, savedOnly]);
 
-  const filteredLocations = locations.filter((loc) => loc.toLowerCase().includes(locationSearch.toLowerCase())).slice(0, 4);
-
-  const handleUseMyLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        () => { setSelectedLocation("Lagos"); setLocationOpen(false); setLocationSearch(""); },
-        () => { setSelectedLocation("Lagos"); setLocationOpen(false); setLocationSearch(""); }
-      );
-    }
-  };
-
+  const options = new Set<string>(["All Locations", ...locations]);
+  for (const item of combinedEvents) {
+    if (visibleVenue(item) && item.location?.trim()) options.add(item.location.trim());
+  }
+  const filteredLocations = [...options].filter(loc => loc.toLowerCase().includes(locationSearch.trim().toLowerCase()));
+  const now = new Date();
+  const term = searchQuery.trim().toLowerCase();
   const filtered = combinedEvents.filter((e) => {
-    const categoryMatch = activeCategory === "All" || e.category === activeCategory;
-    const locationMatch = selectedLocation === "All Locations" || e.location === selectedLocation;
-    const searchMatch = searchQuery === "" || e.title.toLowerCase().includes(searchQuery.toLowerCase()) || e.organizer.toLowerCase().includes(searchQuery.toLowerCase()) || e.venue.toLowerCase().includes(searchQuery.toLowerCase());
-    return categoryMatch && locationMatch && searchMatch;
+    if (activeCategory !== "All" && e.category !== activeCategory) return false;
+    if (selectedLocation !== "All Locations" && (!visibleVenue(e) || e.location?.trim() !== selectedLocation)) return false;
+    if (savedOnly && !saved.has(String(e.id))) return false;
+    const searchable = [e.title, e.organizer, ...(visibleVenue(e) ? [e.venue, e.location] : [])];
+    return matchesDate(e, selectedDate, now) && searchable.some(value => value?.toLowerCase().includes(term));
   });
 
   const visibleEvents = filtered.slice(0, visibleCount);
@@ -153,8 +200,8 @@ const Events = () => {
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <input
-                type="text"
-                placeholder="Search events, organizers, or venues..."
+                type="search" aria-label="Filter events by name, city, organizer or venue" maxLength={120}
+                placeholder="Search events, cities or venues"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-12 pl-12 pr-4 rounded-xl bg-background text-foreground text-sm placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-ring transition-all"
@@ -164,11 +211,12 @@ const Events = () => {
             {/* Location dropdown */}
             <div className="relative" ref={locationRef}>
               <button
-                onClick={() => { setLocationOpen(!locationOpen); setDateOpen(false); }}
-                className="h-12 px-4 rounded-xl bg-background text-foreground text-sm font-medium flex items-center gap-2 min-w-[180px] hover:bg-secondary transition-colors"
+                aria-expanded={locationOpen} aria-label={"Select city · " + selectedLocation}
+                onClick={() => { setLocationOpen(!locationOpen); setDateOpen(false); setLocationSearch(""); }}
+                className="h-12 px-4 rounded-xl bg-background text-foreground text-sm font-medium flex items-center gap-2 min-w-[180px] max-w-full md:max-w-[240px] hover:bg-secondary transition-colors"
               >
                 <MapPin className="w-4 h-4 text-muted-foreground" />
-                {selectedLocation === "All Locations" ? "Choose location" : selectedLocation}
+                <span className="truncate">{selectedLocation === "All Locations" ? "Choose city" : selectedLocation}</span>
                 <ChevronDown className={`w-4 h-4 ml-auto text-muted-foreground transition-transform ${locationOpen ? "rotate-180" : ""}`} />
               </button>
               <AnimatePresence>
@@ -178,14 +226,14 @@ const Events = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 4 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute left-0 top-full mt-2 z-50 w-[260px] bg-card border border-border rounded-xl shadow-lg overflow-hidden"
+                    className="absolute left-0 top-full mt-2 z-50 w-full min-w-[220px] max-w-[90vw] md:right-0 md:left-auto md:w-[280px] bg-card border border-border rounded-xl shadow-lg max-h-[min(50vh,360px)] overflow-y-auto"
                   >
                     <div className="p-2 border-b border-border">
                       <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-accent/10">
                         <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                         <input
                           type="text"
-                          placeholder="Search location..."
+                          aria-label="Find a city" placeholder="Search cities"
                           value={locationSearch}
                           onChange={(e) => setLocationSearch(e.target.value)}
                           className="bg-transparent text-sm outline-none w-full text-foreground placeholder:text-muted-foreground"
@@ -193,16 +241,11 @@ const Events = () => {
                         />
                       </div>
                     </div>
-                    <button
-                      onClick={handleUseMyLocation}
-                      className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 text-primary hover:bg-accent/50 font-medium border-b border-border transition-colors"
-                    >
-                      <Navigation className="w-3.5 h-3.5" />
-                      Use my precise location
-                    </button>
+                    <p className="px-4 py-2 text-xs text-muted-foreground">Pick a city manually. GPS stays off.</p>
                     {filteredLocations.map((loc) => (
                       <button
                         key={loc}
+                        aria-pressed={selectedLocation === loc}
                         onClick={() => { setSelectedLocation(loc); setLocationOpen(false); setLocationSearch(""); }}
                         className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 transition-colors ${
                           selectedLocation === loc ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
@@ -223,6 +266,7 @@ const Events = () => {
             {/* Date dropdown */}
             <div className="relative" ref={dateRef}>
               <button
+                aria-expanded={dateOpen} aria-label={"Filter date · " + selectedDate}
                 onClick={() => { setDateOpen(!dateOpen); setLocationOpen(false); }}
                 className="h-12 px-4 rounded-xl bg-background text-foreground text-sm font-medium flex items-center gap-2 min-w-[160px] hover:bg-secondary transition-colors"
               >
@@ -264,9 +308,14 @@ const Events = () => {
           {/* Category pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-4 scrollbar-hide mb-6">
             <SlidersHorizontal className="w-4 h-4 text-muted-foreground shrink-0 mr-1" />
+            <button aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}
+              className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap border ${savedOnly ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border"}`}>
+              <Heart className="w-4 h-4" fill={savedOnly ? "currentColor" : "none"} /> Saved
+            </button>
             {categories.map((cat) => (
               <button
                 key={cat}
+                aria-pressed={activeCategory === cat}
                 onClick={() => setActiveCategory(cat)}
                 className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all border ${
                   activeCategory === cat
@@ -291,7 +340,7 @@ const Events = () => {
           {/* Events Grid */}
           <AnimatePresence mode="wait">
             <motion.div
-              key={`${activeCategory}-${selectedLocation}-${searchQuery}`}
+              key={`${activeCategory}-${selectedLocation}-${selectedDate}-${savedOnly}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
@@ -329,7 +378,7 @@ const Events = () => {
                       <p className="text-sm text-muted-foreground mt-1">{event.fullDate} · {event.time}</p>
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                         <MapPin className="w-3 h-3" />
-                        {event.venue}
+                        {visibleVenue(event) ? event.venue : "Venue details hidden"}
                       </p>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
                         <p className="text-xs text-muted-foreground">by {event.organizer}</p>
@@ -364,7 +413,7 @@ const Events = () => {
               <Button
                 variant="outline"
                 className="rounded-full mt-6"
-                onClick={() => { setActiveCategory("All"); setSelectedLocation("All Locations"); setSearchQuery(""); setSelectedDate("Any Date"); }}
+                onClick={() => { setSavedOnly(false); setActiveCategory("All"); setSelectedLocation("All Locations"); setSearchQuery(""); setSelectedDate("Any Date"); }}
               >
                 Clear all filters
               </Button>

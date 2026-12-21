@@ -21,16 +21,17 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { names, places, slug, samples, localDate, money } from './data'
-import { Guide, GuideChat } from './Guide'
-import { directory, City, AddCity } from './Cities'
+import { Guide } from './Guide'
+import Spaces from './Places'
+import { directory, City } from './Cities'
 import './world.css'
+import { Orbit, GuideChat, Panel, EngineerGuide } from './Kia'
 const RemoteMarket = lazy(() => import('./RemoteMarket'))
 const RemoteInbox = lazy(() => import('./RemoteInbox'))
 const Market = lazy(() => import('./Market')),
   Connect = lazy(() => import('./Connect')),
   Book = lazy(() => import('./Book')),
   Create = lazy(() => import('./Create')),
-  Spaces = lazy(() => import('./Places')),
   Engine = lazy(() => import('./Engine'))
 export const roles = [
   ['guest', 'Find tickets', 'discover'],
@@ -52,6 +53,7 @@ const pages = [
   ['After the event', 'after'],
   ['Alerts', 'preferences'],
   ['Guide & reports', 'guide'],
+  ['Engineer guide', 'integrations'],
   ['Ticket service', 'engine'],
   ['Server inbox', 'messages'],
   ['Partner service', 'partners'],
@@ -115,7 +117,12 @@ function Shell({ scope, session }: any) {
     window.addEventListener('storage', reload)
     return () => window.removeEventListener('storage', reload)
   }, [scope])
-  const [adding, setAdding] = useState(false)
+  const [kiaTab, setKiaTab] = useState('ask')
+  const openKia = (t = 'ask') => {
+    open(false)
+    setKiaTab(t)
+    ask(true)
+  }
   const { pathname, search } = useLocation(),
     nav = useNavigate()
   const page = pathname.startsWith('/world/') ? pathname.split('/')[2] || 'home' : 'home',
@@ -141,12 +148,26 @@ function Shell({ scope, session }: any) {
     update({ city: e.city, selected: id })
     go('/world/' + path + '?id=' + encodeURIComponent(id))
   }
+  const visitPage = (p: string) => {
+    const routeRole: Record<string, string> = {
+      discover: 'guest',
+      tickets: 'guest',
+      host: 'host',
+      create: 'host',
+      list: 'owner',
+      brands: 'brand',
+      agency: 'agency',
+      offers: 'host',
+      door: 'door',
+    }
+    if (routeRole[p]) setRole(routeRole[p])
+    else if (['inbox', 'after', 'room'].includes(p) && !['guest', 'host'].includes(role)) setRole('guest')
+    go('/world/' + p)
+  }
   const ctx = {
     ...directory(store),
-    addCity: () => {
-      open(false)
-      setAdding(true)
-    },
+    addCity: () => openKia('city'),
+    openKia,
     store,
     event,
     all,
@@ -160,6 +181,7 @@ function Shell({ scope, session }: any) {
     update,
     key: scope,
     selectEvent,
+    visitPage,
     session,
     q,
   }
@@ -175,7 +197,7 @@ function Shell({ scope, session }: any) {
   }, [pathname, search])
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
         open(false)
         ask(false)
       }
@@ -184,7 +206,23 @@ function Shell({ scope, session }: any) {
     return () => document.removeEventListener('keydown', close)
   }, [])
   const render = () => {
-    if (page === 'home' || page === 'discover') return <Discover ctx={ctx} />
+    if (page === 'home' || page === 'discover')
+      return <Discover ctx={{ ...ctx, obstructed: menu || help }} />
+    if (page === 'integrations') return <EngineerGuide ctx={ctx} />
+    if (
+      q.has('id') &&
+      ['event', 'door', 'inbox', 'after', 'host', 'offers', 'room'].includes(page) &&
+      !all.some((o) => o.id === q.get('id'))
+    )
+      return (
+        <section className="ew-shell ew-pad ew-stack">
+          <h2>Event unavailable</h2>
+          <p>That event is no longer available in this browser.</p>
+          <button className="ew-primary" onClick={() => visitPage('discover')}>
+            Browse events
+          </button>
+        </section>
+      )
     if (
       !q.get('id') &&
       ['door', 'room', 'after', 'inbox', 'host', 'offers'].includes(page) &&
@@ -239,10 +277,20 @@ function Shell({ scope, session }: any) {
             ].map(([name, p]) => (
               <button
                 key={p}
-                aria-current={page === p ? 'page' : undefined}
+                aria-current={
+                  (
+                    {
+                      discover: ['discover', 'home', 'event'],
+                      venues: ['list', 'venues'],
+                      host: ['host', 'create', 'door'],
+                      brands: ['offers', 'agency', 'brands'],
+                    } as any
+                  )[p].includes(page)
+                    ? 'page'
+                    : undefined
+                }
                 onClick={() => {
-                  if (p === 'host' || p === 'brands') setRole(p === 'host' ? 'host' : 'brand')
-                  go('/world/' + p)
+                  visitPage(p)
                 }}
               >
                 {name}
@@ -251,16 +299,13 @@ function Shell({ scope, session }: any) {
           </nav>
           <button
             className="ew-help"
-            onClick={() => {
-              open(false)
-              ask(!help)
-            }}
+            onClick={() => openKia('ask')}
+            aria-haspopup="dialog"
             aria-expanded={help}
           >
-            <Sparkles size={18} />
-            Ask Kia
+            <Orbit /> <span>Ask Kia</span>
           </button>
-          <button aria-label="My tickets" className="ew-ticket" onClick={() => go('/world/tickets')}>
+          <button aria-label="My tickets" className="ew-ticket" onClick={() => visitPage('tickets')}>
             <Ticket size={19} />
             <span>My tickets</span>
           </button>
@@ -278,8 +323,8 @@ function Shell({ scope, session }: any) {
         </div>
       </header>
       {menu && (
-        <div className="ew-shade" onClick={() => open(false)}>
-          <section className="ew-pop" onClick={(e) => e.stopPropagation()}>
+        <Panel label="Navigation" close={() => open(false)} styleName="ew-pop kc-nav">
+          <section>
             <div className="ew-row">
               <b>Choose your path</b>
               <button aria-label="Close navigation" onClick={() => open(false)}>
@@ -300,13 +345,16 @@ function Shell({ scope, session }: any) {
                 </button>
               ))}
             </div>
-            <button className="ew-text" onClick={ctx.addCity}>
-              <MapPin size={17} />
-              Add a city
-            </button>
+            <div className="kc-menurow">
+              <City ctx={ctx} />
+              <button className="ew-text" onClick={() => openKia('welcome')}>
+                <Play size={16} />
+                Quick tour
+              </button>
+            </div>
             <div className="ew-path">
               {pages.map(([name, p]) => (
-                <button key={p} onClick={() => go('/world/' + p)}>
+                <button key={p} onClick={() => visitPage(p)}>
                   {name}
                 </button>
               ))}
@@ -318,10 +366,9 @@ function Shell({ scope, session }: any) {
               <Link to="/events">Original listings ↗</Link>
             </div>
           </section>
-        </div>
+        </Panel>
       )}
-      {adding && <AddCity ctx={ctx} close={() => setAdding(false)} />}
-      {help && <GuideChat ctx={ctx} close={() => ask(false)} />}
+      {help && <GuideChat ctx={ctx} initial={kiaTab} close={() => ask(false)} />}
       {error && <p role="alert">Storage is full. Recent changes may be lost when you leave.</p>}
       <main id="content">
         {page !== 'home' && (
@@ -345,7 +392,23 @@ function Shell({ scope, session }: any) {
                 </select>
               )}
               {!['engine', 'messages', 'partners'].includes(page) && (
-                <select aria-label="Preview role" value={role} onChange={(e) => setRole(e.target.value)}>
+                <select
+                  aria-label="Preview role"
+                  value={role}
+                  onChange={(e) => {
+                    const r = e.target.value
+                    setRole(r)
+                    if (
+                      page === 'guide' ||
+                      (['inbox', 'room', 'after', 'preferences'].includes(page) &&
+                        ['guest', 'host'].includes(r)) ||
+                      (page === 'door' && ['door', 'host'].includes(r))
+                    )
+                      return
+                    const destination = roles.find((row) => row[0] === r)?.[2]
+                    if (destination) go('/world/' + destination)
+                  }}
+                >
                   {roles.map(([k]) => (
                     <option key={k} value={k}>
                       {
@@ -429,7 +492,7 @@ function Discover({ ctx }: any) {
     if (!el || !box) return
     const run = () => {
       const rect = box.getBoundingClientRect()
-      if (paused || document.hidden || rect.bottom <= 0) el.pause()
+      if (paused || ctx.obstructed || document.hidden || rect.bottom <= 0) el.pause()
       else {
         if (el.paused) void el.play().catch(() => {})
         el.style.transform = 'translateY(' + Math.max(0, -rect.top * 0.12) + 'px) scale(1.025)'
@@ -442,7 +505,7 @@ function Discover({ ctx }: any) {
       document.removeEventListener('scroll', run)
       document.removeEventListener('visibilitychange', run)
     }
-  }, [paused, film])
+  }, [paused, film, ctx.obstructed])
   const rows = events
     .filter(
       (e: any) =>
@@ -450,7 +513,7 @@ function Discover({ ctx }: any) {
         (away || e.city === city) &&
         (cat === 'All' ||
           cat === e.category ||
-          (cat === 'Free' && !e.price) ||
+          (cat === 'Free' && !e.interest && !e.testRun && e.price === 0) ||
           (cat === 'Saved' && store.saved.includes(e.id))) &&
         [e.city, e.title, e.venue, e.category].join(' ').toLowerCase().includes(term.trim().toLowerCase()),
     )
@@ -482,7 +545,14 @@ function Discover({ ctx }: any) {
           <div className="ew-shell ew-copy">
             <div className="ew-row">
               <City ctx={ctx} />
-              <small>City preview</small>
+              <button
+                className="kc-tour"
+                onClick={() => ctx.openKia('welcome')}
+                aria-label="Watch welcome video"
+              >
+                <Play size={15} fill="currentColor" />
+                Quick tour <span>0:29</span>
+              </button>
             </div>
             <h1>
               Find your <br />

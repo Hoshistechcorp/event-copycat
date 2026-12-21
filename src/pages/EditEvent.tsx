@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,8 @@ const EditEvent = () => {
   const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [status, setStatus] = useState<string>("draft");
+  const pending = useRef(false);
+  const originals = useRef({ tiers: [] as TicketTier[], performers: [] as Performer[] });
   const [performers, setPerformers] = useState<Performer[]>([]);
   const [tiers, setTiers] = useState<TicketTier[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -66,16 +67,21 @@ const EditEvent = () => {
   const [loadingEvent, setLoadingEvent] = useState(true);
 
   useEffect(() => {
-    if (!user || !id) return;
+    if (authLoading) return;
+    if (!user) { navigate("/signin", { replace: true }); return; }
+    if (!id) { navigate("/dashboard", { replace: true }); return; }
+    let active = true;
+    setLoadingEvent(true);
     const fetchEvent = async () => {
-      const [{ data: event }, { data: tierData }, { data: perfData }] = await Promise.all([
+      const [{ data: event, error: eventError }, { data: tierData, error: tierError }, { data: perfData, error: perfError }] = await Promise.all([
         supabase.from("events").select("*").eq("id", id).eq("host_id", user.id).single(),
         supabase.from("ticket_tiers").select("*").eq("event_id", id).order("created_at"),
         supabase.from("performers").select("*").eq("event_id", id).order("created_at"),
       ]);
 
-      if (!event) {
-        toast({ title: "Event not found", variant: "destructive" });
+      if (!active) return;
+      if (eventError || !event || tierError || perfError || !tierData || !perfData) {
+        toast({ title: "Could not load the full event. No changes were saved.", variant: "destructive" });
         navigate("/dashboard");
         return;
       }
@@ -90,21 +96,23 @@ const EditEvent = () => {
       setCategory(event.category || "Music");
       setCurrentImageUrl(event.image_url);
       setImagePreview(event.image_url);
-      setStatus(event.status);
-      setTiers(
-        tierData && tierData.length > 0
-          ? tierData.map((t: any) => ({ id: t.id, name: t.name, price: String(t.price), quantity: String(t.quantity), description: t.description || "" }))
-          : [{ name: "General Admission", price: "0", quantity: "100", description: "" }]
-      );
-      setPerformers(
-        perfData && perfData.length > 0
-          ? perfData.map((p: any) => ({ id: p.id, name: p.name, role: p.role || "Performer" }))
-          : []
-      );
+      setImageFile(null);
+      const loadedTiers = tierData.map(t => ({
+        id: t.id, name: t.name, price: String(t.price), quantity: String(t.quantity), description: t.description || ""
+      }));
+      const loadedPerformers = perfData.map(p => ({id: p.id, name: p.name, role: p.role || "Performer"}));
+      originals.current = {tiers: loadedTiers, performers: loadedPerformers};
+      setTiers(loadedTiers.length ? loadedTiers : [{name:"General Admission",price:"0",quantity:"100",description:""}]);
+      setPerformers(loadedPerformers);
       setLoadingEvent(false);
     };
-    fetchEvent();
-  }, [user, id]);
+    fetchEvent().catch(() => {
+      if (!active) return;
+      toast({ title: "Event unavailable. Try again.", variant: "destructive" });
+      navigate("/dashboard", { replace: true });
+    });
+    return () => { active = false; };
+  }, [authLoading, user?.id, id, navigate, toast]);
 
   if (authLoading || loadingEvent) {
     return (
@@ -114,7 +122,7 @@ const EditEvent = () => {
     );
   }
 
-  if (!user) { navigate("/signin"); return null; }
+  if (!user || !id) return null;
 
   const validateStep = (s: number): string | null => {
     if (s === 0 && !title.trim()) return "Event title is required.";
@@ -139,57 +147,89 @@ const EditEvent = () => {
   };
 
   const addPerformer = () => { if (performers.length >= 10) return; setPerformers([...performers, { name: "", role: "Performer" }]); };
-  const removePerformer = (i: number) => setPerformers(performers.filter((_, idx) => idx !== i));
+  const removePerformer = (i: number) => { if (!performers[i]?.id) setPerformers(performers.filter((_, idx) => idx !== i)); };
   const updatePerformer = (i: number, field: keyof Performer, value: string) => {
     const updated = [...performers]; updated[i] = { ...updated[i], [field]: value }; setPerformers(updated);
   };
 
   const addTier = () => { if (tiers.length >= 5) return; setTiers([...tiers, { name: "", price: "0", quantity: "50", description: "" }]); };
-  const removeTier = (i: number) => { if (tiers.length <= 1) return; setTiers(tiers.filter((_, idx) => idx !== i)); };
+  const removeTier = (i: number) => { if (tiers.length <= 1 || tiers[i]?.id) return; setTiers(tiers.filter((_, idx) => idx !== i)); };
   const updateTier = (i: number, field: keyof TicketTier, value: string) => {
     const updated = [...tiers]; updated[i] = { ...updated[i], [field]: value }; setTiers(updated);
   };
 
   const handleSubmit = async (newStatus: "draft" | "published") => {
-    const err = validateStep(step);
-    if (err) { setError(err); return; }
+    if (pending.current) return;
+    for (let i = 0; i < STEPS.length; i++) {
+      const problem = validateStep(i);
+      if (problem) { setStep(i); setError(problem); return; }
+    }
+    if (!tiers.length || tiers.some(t => !Number.isSafeInteger(Number(t.quantity)) || Number(t.quantity) < 1 ||
+      !t.price.trim() || !Number.isFinite(Number(t.price)) || Number(t.price) < 0)) {
+      setError("Enter valid prices and whole ticket quantities."); return;
+    }
+    if (performers.some(p => p.id && !p.name.trim())) { setStep(3); setError("Saved performers need a name."); return; }
+    pending.current = true;
     setError("");
     setSubmitting(true);
+    let stage = "cover image";
+    try {
 
     let imageUrl = currentImageUrl;
     if (imageFile) {
       const ext = imageFile.name.split(".").pop();
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const { error: uploadErr } = await supabase.storage.from("event-images").upload(path, imageFile);
-      if (uploadErr) { setError("Image upload failed: " + uploadErr.message); setSubmitting(false); return; }
+      if (uploadErr) throw uploadErr;
       const { data: urlData } = supabase.storage.from("event-images").getPublicUrl(path);
       imageUrl = urlData.publicUrl;
     }
 
-    const { error: eventErr } = await supabase.from("events").update({
+    // Keep existing IDs, sold counts, test fees, avatar URLs and any fields this form does not edit.
+    stage = "ticket tiers";
+    for (const [i, tier] of tiers.entries()) {
+      if (originals.current.tiers.includes(tier)) continue;
+      const fields = { name: tier.name.trim(), price: Number(tier.price), quantity: Number(tier.quantity), description: tier.description.trim() || null };
+      const req = tier.id
+        ? supabase.from("ticket_tiers").update(fields).eq("event_id", id).eq("id", tier.id)
+        : supabase.from("ticket_tiers").insert({ ...fields, event_id: id });
+      const { data, error } = await req.select("id").single();
+      if (error || !data?.id) throw new Error("Ticket update failed");
+      const saved = { ...tier, id: data.id };
+      originals.current.tiers = originals.current.tiers.map(t => t.id === data.id ? saved : t);
+      if (!tier.id) originals.current.tiers.push(saved);
+      setTiers(rows => rows.map((t, j) => i === j ? saved : t));
+    }
+    stage = "performers";
+    for (const [i, person] of performers.entries()) {
+      if (!person.name.trim() || originals.current.performers.includes(person)) continue;
+      const fields = { name: person.name.trim(), role: person.role.trim() || "Performer" };
+      const req = person.id
+        ? supabase.from("performers").update(fields).eq("event_id", id).eq("id", person.id)
+        : supabase.from("performers").insert({ ...fields, event_id: id });
+      const { data, error } = await req.select("id").single();
+      if (error || !data?.id) throw new Error("Performer update failed");
+      const saved = { ...person, id: data.id };
+      originals.current.performers = originals.current.performers.map(p => p.id === data.id ? saved : p);
+      if (!person.id) originals.current.performers.push(saved);
+      setPerformers(rows => rows.map((p, j) => i === j ? saved : p));
+    }
+    stage = "event details";
+    const { data: updated, error: eventErr } = await supabase.from("events").update({
       title: title.trim(), description: description.trim() || null, date,
       end_date: endDate || null, venue: venue.trim() || "Online", venue_address: venueAddress.trim() || null,
       category, image_url: imageUrl, status: newStatus,
-    }).eq("id", id!);
-
-    if (eventErr) { setError(eventErr.message); setSubmitting(false); return; }
-
-    // Replace tiers
-    await supabase.from("ticket_tiers").delete().eq("event_id", id!);
-    const tierInserts = tiers.map((t) => ({ event_id: id!, name: t.name.trim(), price: parseFloat(t.price) || 0, quantity: parseInt(t.quantity) || 100, description: t.description.trim() || null }));
-    const { error: tierErr } = await supabase.from("ticket_tiers").insert(tierInserts);
-    if (tierErr) { setError("Event updated but ticket tiers failed: " + tierErr.message); setSubmitting(false); return; }
-
-    // Replace performers
-    await supabase.from("performers").delete().eq("event_id", id!);
-    const validPerformers = performers.filter((p) => p.name.trim());
-    if (validPerformers.length > 0) {
-      const perfInserts = validPerformers.map((p) => ({ event_id: id!, name: p.name.trim(), role: p.role.trim() || "Performer" }));
-      await supabase.from("performers").insert(perfInserts);
-    }
+    }).eq("id", id).eq("host_id", user.id).select("id").single();
+    if (eventErr || !updated?.id) throw new Error("Event update failed");
 
     toast({ title: "Event updated successfully" });
     navigate("/dashboard");
+    } catch {
+      setError("Could not confirm " + stage + ". Your form is open. Check the event before retrying as some changes may have been saved.");
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
+    }
   };
 
   const renderStep = () => {
@@ -309,9 +349,9 @@ const EditEvent = () => {
                       <Input value={p.role} onChange={(e) => updatePerformer(i, "role", e.target.value)} placeholder="e.g. DJ, Singer" className="rounded-xl h-10 bg-secondary border-border text-sm" maxLength={100} />
                     </div>
                   </div>
-                  <button type="button" onClick={() => removePerformer(i)} className="text-destructive hover:text-destructive/80 transition-colors mt-6">
+                  {!p.id && <button type="button" aria-label="Remove new performer" onClick={() => removePerformer(i)} className="text-destructive hover:text-destructive/80 transition-colors mt-6">
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
@@ -323,7 +363,7 @@ const EditEvent = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Ticket Tiers</h3>
-                <p className="text-xs text-muted-foreground">Define pricing and availability</p>
+                <p className="text-xs text-muted-foreground">Edit existing tiers in place to keep issued tickets linked.</p>
               </div>
               <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={addTier} disabled={tiers.length >= 5}>
                 <Plus className="h-4 w-4 mr-1" /> Add Tier
@@ -334,8 +374,8 @@ const EditEvent = () => {
                 <div key={i} className="p-5 rounded-2xl border border-border bg-card space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Tier {i + 1}</span>
-                    {tiers.length > 1 && (
-                      <button type="button" onClick={() => removeTier(i)} className="text-destructive hover:text-destructive/80 transition-colors"><Trash2 className="h-4 w-4" /></button>
+                    {tiers.length > 1 && !tier.id && (
+                      <button type="button" aria-label="Remove new tier" onClick={() => removeTier(i)} className="text-destructive hover:text-destructive/80 transition-colors"><Trash2 className="h-4 w-4" /></button>
                     )}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -403,17 +443,19 @@ const EditEvent = () => {
             })}
           </div>
 
-          {error && <div className="p-3 rounded-xl bg-destructive/10 text-destructive text-sm font-medium mb-6">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-xl bg-destructive/10 text-destructive text-sm font-medium mb-6">{error}</div>}
 
+          <fieldset disabled={submitting} className="min-w-0">
           <AnimatePresence mode="wait">
             <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="min-h-[300px]">
               {renderStep()}
             </motion.div>
           </AnimatePresence>
+          </fieldset>
 
           <div className="flex flex-col sm:flex-row gap-3 mt-10">
             {step > 0 && (
-              <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" onClick={goBack}>
+              <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" disabled={submitting} onClick={goBack}>
                 <ChevronLeft className="h-4 w-4 mr-1" /> Back
               </Button>
             )}

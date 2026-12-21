@@ -1,0 +1,601 @@
+/* Kia uses native modal focus and one shared city picker at all widths. */
+.ew .ew-help {
+  border-radius: 99px;
+  padding: 0 13px 0 8px;
+  background: #eaf0ff;
+  color: #1039ad;
+  white-space: nowrap;
+}
+.ew .ew-help:hover {
+  background: #dce7ff;
+}
+.ew .kc-orbit {
+  color: #1242d8;
+  flex: none;
+  transition: transform 0.7s cubic-bezier(0.22, 0.9, 0.32, 1);
+}
+.ew .ew-help:hover .kc-orbit {
+  transform: rotate(60deg);
+}
+.ew-desktop button[aria-current='page'] {
+  position: relative;
+}
+.ew-desktop button[aria-current='page']:after {
+  position: absolute;
+  content: '';
+  bottom: 2px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: var(--b);
+  border-radius: 8px;
+}
+.ew .ew-copy .ew-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ew .ew-city {
+  max-width: 100%;
+}
+.ew .ew-city span {
+  max-width: min(26vw, 220px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ew .ew-copy .ew-city {
+  background: #0b153953;
+}
+.ew .kc-tour {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 720;
+  border-radius: 23px;
+  padding: 6px 12px;
+  background: #0b163433;
+  backdrop-filter: blur(9px);
+}
+.ew .kc-tour:hover {
+  background: #0c123873;
+}
+.ew .kc-tour span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.ew .kc-tour svg {
+  color: #ffca6b;
+}
+.kc-modal,
+.kc-nav {
+  border: 0;
+  font-family: EWText, Arial, sans-serif;
+  box-sizing: border-box;
+}
+.kc-nav::backdrop,
+.kc-modal::backdrop {
+  background: #040c2e78;
+  backdrop-filter: blur(6px);
+}
+.kc-nav[open],
+.kc-modal[open] {
+  animation: kc-pop 0.29s cubic-bezier(0.19, 0.88, 0.25, 1) both;
+}
+@keyframes kc-pop {
+  from {
+    opacity: 0;
+    transform: translateY(13px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.ew .kc-menurow,
+.kc-top,
+.kc-top > div,
+.kc-place,
+.kc-place button,
+.kc-foot,
+.kc-foot button,
+.kc-input,
+.kc-menurow,
+.kc-add,
+.kc-actions,
+.kc-askbox > div,
+.kc-examples button,
+.kc-cities button,
+.kc-result,
+.kc-checks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kc-nav[open] {
+  right: 4vw;
+  margin: 0 0 0 auto;
+  inset-block-start: 74px;
+  max-height: calc(100dvh - 90px);
+  background: #fefefc;
+  padding: 22px;
+  overscroll-behavior: contain;
+}
+.kc-nav .ew-path {
+  margin: 14px 0;
+  gap: 8px;
+}
+.kc-nav .ew-path button {
+  min-height: 44px;
+  padding: 9px 12px;
+}
+.kc-nav .ew-row > button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef1fb;
+}
+.kc-nav .ew-row:last-child {
+  font-size: 14px;
+  color: var(--b);
+  font-weight: 700;
+}
+.kc-menurow {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.kc-menurow .ew-city {
+  padding-inline: 12px;
+}
+.ew .kc-modal {
+  position: fixed;
+  margin: auto;
+  overflow: hidden;
+  background: #fbfaf6;
+  color: var(--i);
+  width: min(462px, 94vw);
+  border-radius: 26px;
+  box-shadow: 0 36px 100px #060f3333;
+  padding: 0;
+  max-height: min(90dvh, 820px);
+  max-width: 96vw;
+  overscroll-behavior: contain;
+  inset: 0;
+}
+.ew .kc-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ew .kc-modal.kc-welcome {
+  width: min(800px, 94vw);
+}
+.kc-modal button,
+.kc-nav button {
+  font-weight: 700;
+}
+.kc-modal svg,
+.kc-result svg {
+  flex: none;
+}
+.kc-modal p {
+  line-height: 1.4;
+  font-size: 16px;
+}
+.ew .kc-top {
+  padding: 18px 22px 13px;
+  justify-content: space-between;
+}
+.kc-top > div {
+  gap: 7px;
+}
+.kc-top strong {
+  font: 790 26px var(--headline);
+  letter-spacing: -1px;
+}
+.kc-top span {
+  font-size: 13px;
+  color: #545e72;
+  margin-left: 6px;
+  border-left: 1px solid #bec4d1;
+  padding-left: 12px;
+  font-weight: 650;
+}
+.ew .kc-top > button {
+  background: white;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.kc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #dadddf;
+  padding: 0 22px;
+  gap: 7px;
+}
+.ew .kc-tabs button {
+  color: #4c596d;
+  font-size: 15px;
+  padding: 11px 5px;
+  border-bottom: 3px solid transparent;
+}
+.ew .kc-tabs button[aria-selected='true'] {
+  color: var(--b);
+  border-color: var(--b);
+}
+.ew .kc-body {
+  padding: 19px 22px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.kc-body .ew-form .ew-row {
+  justify-content: space-between;
+}
+.ew .kc-body h3 {
+  font-size: clamp(30px, 5.5vw, 41px);
+  line-height: 1;
+  margin: 17px 0 18px;
+}
+.ew .kc-body .ew-form h3 {
+  margin: 0;
+  font-size: 28px;
+}
+.kc-place,
+.kc-foot,
+.kc-examples button {
+  justify-content: space-between;
+}
+.ew .kc-place button,
+.ew .kc-foot button,
+.ew .kc-add {
+  color: var(--b);
+  font-size: 14px;
+  gap: 6px;
+  min-height: 40px;
+}
+.ew .kc-place button:first-child {
+  background: #e9efff;
+  padding: 7px 11px;
+  border-radius: 99px;
+  max-width: 72%;
+}
+.kc-place button b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.kc-examples,
+.kc-picker,
+.kc-proposal,
+.kc-checks {
+  display: grid;
+  gap: 9px;
+}
+.ew .kc-examples button,
+.ew .kc-cities button,
+.kc-result,
+.kc-checks label {
+  background: white;
+  padding: 13px 14px;
+  border: 1px solid #e1e3ea;
+  border-radius: 15px;
+  text-align: left;
+  min-height: 50px;
+  width: 100%;
+  font-size: 15px;
+}
+.ew .kc-examples button svg,
+.kc-result svg,
+.kc-cities button > svg {
+  color: var(--b);
+}
+.ew .kc-body button:hover,
+.ew .kc-top > button:hover,
+.kc-nav .ew-path button:hover {
+  background: #e3ecff;
+  color: #0d359f;
+}
+.ew .kc-foot {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding-top: 11px;
+  font-size: 14px;
+}
+.ew .kc-askbox {
+  display: grid;
+  padding: 0 22px 16px;
+  gap: 8px;
+}
+.ew .kc-askbox > div,
+.kc-input {
+  background: white;
+  border: 1px solid #bac5dd;
+  border-radius: 18px;
+  padding: 9px 10px 9px 15px;
+  box-shadow: 0 6px 20px #10163808;
+}
+.ew .kc-askbox > div:focus-within,
+.kc-input:focus-within {
+  outline: 2px solid var(--b);
+  outline-offset: 1px;
+}
+.ew .kc-askbox textarea,
+.ew .kc-input input {
+  margin: 0;
+  padding: 3px 0;
+  border: none;
+  outline: 0;
+  resize: none;
+  width: 100%;
+  font: inherit;
+  color: var(--i);
+  line-height: 1.3;
+  min-width: 0;
+  background: white;
+}
+.ew .kc-askbox textarea::placeholder,
+.ew .kc-input input::placeholder {
+  color: #626b80;
+}
+.ew .kc-askbox button {
+  border-radius: 50%;
+  height: 44px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--b);
+  color: white;
+  flex: none;
+}
+.ew .kc-askbox small,
+.ew .kc-askbox label {
+  color: #515b72;
+  font-size: 12px;
+  text-align: center;
+}
+.kc-cities {
+  display: grid;
+  gap: 7px;
+  margin-top: 6px;
+}
+.ew .kc-cities button {
+  padding: 9px;
+}
+.ew .kc-cities button[aria-pressed='true'] {
+  background: #eaf0ff;
+  border-color: #6586ec;
+}
+.kc-cities img,
+.kc-result img {
+  width: 64px;
+  height: 51px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.kc-cities button > span:first-of-type,
+.kc-result > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.ew .kc-cities small,
+.ew .kc-result small {
+  color: #556077;
+  font-weight: 500;
+  font-size: 13px;
+}
+.ew .kc-add {
+  justify-content: center;
+}
+.kc-modal .kc-video {
+  border-radius: 15px;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: #091236;
+  max-height: 54dvh;
+}
+.kc-video::cue {
+  font-size: 78%;
+}
+.ew .kc-transcript {
+  margin-top: 4px;
+  color: #46526a;
+  font-size: 14px;
+}
+.ew .kc-transcript p {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.ew p.kc-question {
+  margin: 15px 0 15px auto;
+  max-width: 90%;
+  width: fit-content;
+  background: var(--b);
+  color: white;
+  border-radius: 17px 17px 4px 17px;
+  padding: 10px 13px;
+  white-space: pre-wrap;
+}
+.ew .kc-answer small,
+.ew .kc-notice,
+.ew .kc-proposal small {
+  display: block;
+  color: #465476;
+  font-size: 13px;
+  margin: 7px 0;
+  font-weight: 700;
+}
+.ew .kc-proposal {
+  border-radius: 17px;
+  padding: 15px;
+  background: #131d48;
+  color: white;
+  gap: 6px;
+  margin-top: 14px;
+}
+.ew .kc-proposal small {
+  color: #ffbf45;
+  margin: 0;
+}
+.ew .kc-proposal > b {
+  font: 750 24px var(--headline);
+  letter-spacing: -0.04em;
+}
+.ew .kc-proposal button {
+  background: white;
+  color: var(--i);
+  margin-top: 7px;
+}
+.kc-result {
+  margin-top: 9px;
+}
+.ew .kc-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.ew .kc-actions button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 9px 13px;
+}
+.kc-checks label {
+  align-items: flex-start;
+  padding: 20px 18px;
+  gap: 16px;
+  cursor: pointer;
+}
+.kc-checks input {
+  width: 19px;
+  height: 19px;
+  margin-top: 3px;
+  accent-color: var(--b);
+  flex: none;
+}
+.kc-checks span {
+  max-width: 74ch;
+  display: grid;
+  gap: 5px;
+  line-height: 1.5;
+}
+.kc-checks b {
+  font-size: 18px;
+}
+.ew .ew-strip select {
+  border-radius: 9px;
+  cursor: pointer;
+  min-width: 0;
+  max-width: min(32%, 285px);
+  padding: 6px 8px;
+  background: #ffffff9e;
+}
+.ew :where(.ew-pad, .ew-grid, .ew-panel, .ew-form, .ew-duo, .ew-stack) {
+  min-width: 0;
+}
+.ew input,
+.ew textarea {
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .ew .ew-desktop {
+    display: none;
+  }
+}
+@media (max-width: 630px) {
+  .ew .kc-modal {
+    max-height: 94dvh;
+    border-radius: 21px;
+  }
+  .ew .kc-nav[open] {
+    top: 64px;
+    max-height: calc(100dvh - 76px);
+    padding: 16px;
+  }
+  .ew .kc-top {
+    padding: 13px 16px 4px;
+  }
+  .ew .kc-tabs {
+    padding-inline: 14px;
+  }
+  .ew .kc-body {
+    padding: 14px;
+  }
+  .ew .kc-askbox {
+    padding: 0 14px 13px;
+  }
+  .ew .ew-help {
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
+  .ew .ew-head > .ew-row {
+    gap: 9px;
+  }
+  .ew .ew-copy .ew-row {
+    gap: 6px;
+  }
+  .ew .kc-tour {
+    font-size: 13px;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .ew .ew-copy .ew-city {
+    font-size: 14px;
+    padding: 9px 11px;
+    gap: 6px;
+  }
+  .ew .ew-strip select {
+    max-width: 30%;
+    padding-inline: 3px;
+  }
+  .ew .ew-strip .ew-row {
+    font-size: 12px;
+  }
+  .ew .ew-strip button {
+    flex: none;
+  }
+  .ew .ew-strip button svg {
+    display: none;
+  }
+  .ew .ew-ctas {
+    flex-wrap: wrap;
+  }
+  .ew .ew-hero .ew-reel {
+    bottom: 28px;
+  }
+  .ew .kc-nav .ew-path button {
+    font-size: 13px;
+    padding: 9px;
+  }
+}
+@media (max-width: 385px) {
+  .ew .ew-logo b {
+    display: none;
+  }
+  .ew .ew-copy .ew-city span {
+    max-width: 32vw;
+  }
+  .ew .kc-tour span {
+    display: none;
+  }
+  .ew .ew-reel {
+    letter-spacing: 0.04em;
+  }
+  .ew .ew-strip .ew-row {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kc-modal[open],
+  .kc-nav[open] {
+    animation: none;
+  }
+}

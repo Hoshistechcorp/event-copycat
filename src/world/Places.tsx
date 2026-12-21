@@ -385,11 +385,15 @@ function Booking({
       : []),
     ...(ctx.events || []).filter((v: any) => v.city === p.city),
   ]
-  const [eventId, choose] = useState(linked?.draftId || (ctx.event?.city === p.city ? ctx.event.id : ''))
-  const [guests, count] = useState(initial.guests || Math.min(20, p.capacity)),
+  const preferred = choices.find(
+    (v: any) =>
+      v.id === ctx.event?.id && (!v.sample || ctx.q?.get('id') === v.id) && Date.parse(v.date) > Date.now(),
+  )
+  const [eventId, choose] = useState(linked?.draftId || preferred?.id || '')
+  const [guests, count] = useState(initial.guests || preferred?.capacity || Math.min(20, p.capacity)),
     [hours, setHours] = useState(initial.hours || 3)
   const [d, pick] = useState(
-      initial.date || (ctx.event?.city === p.city ? daytime(p.city, new Date(ctx.event.date), p.zone) : ''),
+      initial.date || (preferred ? daytime(p.city, new Date(preferred.date), p.zone) : ''),
     ),
     [body, type] = useState('')
   const event = choices.find((v: any) => v.id === eventId)
@@ -446,7 +450,7 @@ function Booking({
             choose(id)
             const v = choices.find((x: any) => x.id === id)
             if (v) {
-              pick(daytime(v.city, new Date(v.date), v.zone))
+              pick(v.draftId ? linked?.date?.slice(0, 10) || '' : daytime(v.city, new Date(v.date), v.zone))
               count(v.capacity)
             }
           }}
@@ -609,6 +613,12 @@ function RequestRow({
   )
 }
 
+export function venueBudget(value: unknown) {
+  const raw = String(value ?? '').trim()
+  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return 0
+  const n = Number(raw)
+  return n > 0 && n <= 1e12 ? n : 0
+}
 export default function Places({ ctx }: { ctx: any }) {
   const { city, store } = ctx,
     owner = ctx.page === 'list'
@@ -616,12 +626,18 @@ export default function Places({ ctx }: { ctx: any }) {
     spaces: Space[] = store.spaces || []
   const all = getSpaces(store)
   const [page, open] = useState(ctx.q?.get('requests') ? 'Requests' : owner ? 'Listings' : 'Find a space')
+  const [eventOnly, scope] = useState(() => !!ctx.event?.id && ctx.q?.get('id') === ctx.event.id)
+  const displayed = eventOnly ? requests.filter((r) => r.eventId === ctx.event?.id) : requests
   const draft = ctx.q?.get('draft') ? store.draft : null
+  const maxTotal = venueBudget(draft?.budget ?? ctx.q?.get('budget'))
+  const countParam = Number(draft?.capacity ?? ctx.q?.get('size'))
   const [kind, category] = useState('All'),
     [d, pick] = useState<string>(draft?.date?.slice(0, 10) || ''),
-    [guests, count] = useState<number>(Number(draft?.capacity || ctx.q?.get('size')) || 0),
+    [guests, count] = useState<number>(
+      Number.isSafeInteger(countParam) && countParam > 0 && countParam <= 1000000 ? countParam : 0,
+    ),
     [hours, duration] = useState<number>(Number(draft?.hours) || 3)
-  const [budget, cost] = useState(draft?.budget ? String(draft.budget) : ''),
+  const [budget, cost] = useState(maxTotal ? String(maxTotal) : ''),
     [term, search] = useState(''),
     [extras, setExtras] = useState<string[]>([])
   const [p, show] = useState<Space | null>(null),
@@ -654,7 +670,13 @@ export default function Places({ ctx }: { ctx: any }) {
   )
   const plan = (s: Space) => {
     ctx.update({ city: s.city, role: 'host' })
-    ctx.go('/world/create?space=' + encodeURIComponent(s.id) + (guests ? '&size=' + guests : ''))
+    const params = new URLSearchParams({ space: s.id })
+    if (draft?.draftId) params.set('draft', draft.draftId)
+    if (guests) params.set('size', String(guests))
+    if (venueBudget(budget)) params.set('budget', budget)
+    if (hours) params.set('hours', String(hours))
+    if (d) params.set('date', d)
+    ctx.go('/world/create?' + params.toString())
   }
   const save = (s: Space) => {
     ctx.update({ spaces: [s, ...spaces.filter((x) => x.id !== s.id)] })
@@ -685,12 +707,17 @@ export default function Places({ ctx }: { ctx: any }) {
         : {}),
     })
     show(null)
+    if (r.eventId !== ctx.event?.id) scope(false)
     open('Requests')
     say(r.title + ' · ' + r.status + ' in this browser.')
   }
   const view = (asOwner: boolean, req = false) => {
     ctx.setRole(asOwner ? 'owner' : 'host')
-    ctx.go('/world/' + (asOwner ? 'list' : 'venues') + (req ? '?requests=1' : ''))
+    ctx.go(
+      '/world/' +
+        (asOwner ? 'list' : 'venues') +
+        (req ? '?requests=1' + (eventOnly ? '&id=' + encodeURIComponent(ctx.event.id) : '') : ''),
+    )
   }
   useEffect(() => {
     if (p) modal.current?.showModal()
@@ -808,7 +835,7 @@ export default function Places({ ctx }: { ctx: any }) {
           {[owner ? 'Listings' : 'Find a space', 'Requests'].map((t) => (
             <button key={t} aria-pressed={page === t} onClick={() => choose(t)}>
               {t}
-              {t === 'Requests' && requests.length ? ' (' + requests.length + ')' : ''}
+              {t === 'Requests' && displayed.length ? ' (' + displayed.length + ')' : ''}
             </button>
           ))}
         </div>
@@ -868,6 +895,7 @@ export default function Places({ ctx }: { ctx: any }) {
                 type="number"
                 placeholder="Any"
                 min="0"
+                step="any"
                 value={budget}
                 onChange={(e) => cost(e.target.value)}
               />
@@ -954,14 +982,20 @@ export default function Places({ ctx }: { ctx: any }) {
               ? 'Preview owner replies for your listings and the sample venues.'
               : 'Review owner quotes before confirming a date. Switch to the owner preview to try both sides.'}
           </small>
-          {!requests.length && (
+          {ctx.event && (
+            <label className="ep-filter-event">
+              <input type="checkbox" checked={eventOnly} onChange={(ev) => scope(ev.target.checked)} />
+              Only {ctx.event.title}
+            </label>
+          )}
+          {!displayed.length && (
             <div className="ep-empty">
               <h3>No requests yet.</h3>
               <button onClick={() => (owner ? view(false) : choose('Find a space'))}>Find a space</button>
             </div>
           )}
           <div className="ep-duo">
-            {requests.map((r) => (
+            {displayed.map((r) => (
               <RequestRow
                 key={r.id}
                 p={all.find((s) => s.id === r.spaceId)}

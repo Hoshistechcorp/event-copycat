@@ -10,8 +10,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useCurrency } from "@/contexts/CurrencyContext";
-import { routeGateway } from "@/lib/paymentRouter";
-import { Badge } from "@/components/ui/badge";
 
 interface Props {
   open: boolean;
@@ -26,20 +24,24 @@ interface Props {
 const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, packageId, prefilledNotes }: Props) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { formatPrice, currency } = useCurrency();
-  const gw = routeGateway(currency.code);
+  const { formatPrice } = useCurrency();
   const [eventDate, setEventDate] = useState("");
   const [notes, setNotes] = useState(prefilledNotes ?? "");
   const create = useCreateBooking();
-  const deposit = Math.round(basePrice * 0.2);
+  const today = new Date().toLocaleDateString("sv-SE");
 
   useEffect(() => {
     if (prefilledNotes !== undefined) setNotes(prefilledNotes);
   }, [prefilledNotes]);
 
   const handleSubmit = async () => {
+    if (create.isPending) return;
+    if (eventDate && eventDate < today) {
+      toast({ title: "Choose today or a future date", variant: "destructive" });
+      return;
+    }
     if (!user) {
-      toast({ title: "Sign in required", description: "Create an account to place a booking." });
+      toast({ title: "Sign in required", description: "Sign in to request a quote." });
       navigate("/signin");
       return;
     }
@@ -49,15 +51,15 @@ const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, package
         package_id: packageId,
         event_date: eventDate || null,
         total_amount: basePrice,
-        deposit_amount: deposit,
+        deposit_amount: 0,
         notes: notes || null,
       });
-      toast({ title: "Booking request sent", description: "Track its status from your dashboard." });
+      toast({ title: "Quote requested", description: "Check your dashboard for updates. Your date is still unconfirmed." });
       onOpenChange(false);
       setEventDate("");
       setNotes("");
     } catch (e: any) {
-      toast({ title: "Could not place booking", description: e.message, variant: "destructive" });
+      toast({ title: "Could not request a quote", description: e.message, variant: "destructive" });
     }
   };
 
@@ -65,15 +67,15 @@ const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, package
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Book {title}</DialogTitle>
+          <DialogTitle>Request a quote for {title}</DialogTitle>
           <DialogDescription>
-            Send a request — pay a {formatPrice(String(deposit))} deposit to confirm. Total: {formatPrice(String(basePrice))}.
+            Estimated price {formatPrice(String(basePrice))}. Ask the vendor to confirm rates and availability. No payment is taken and no date is reserved.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
             <Label htmlFor="event-date">Preferred event date</Label>
-            <Input id="event-date" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+            <Input id="event-date" type="date" min={today} value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="notes">Notes for the vendor</Label>
@@ -85,16 +87,13 @@ const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, package
               maxLength={500}
             />
           </div>
-          <div className="rounded-xl bg-secondary/40 px-3 py-2 flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">Payment routed via</span>
-            <Badge variant="outline" className="text-[10px] font-bold">{gw.label}</Badge>
-          </div>
+
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={handleSubmit} disabled={create.isPending} className="font-bold">
             {create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Send request
+            Request quote
           </Button>
         </DialogFooter>
       </DialogContent>

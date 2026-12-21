@@ -9,7 +9,7 @@
   margin: 24px auto 65px;
   color: var(--i);
   font:
-    500 16px/1.45 Figtree,
+    500 16px/1.45 EWText,
     Inter,
     sans-serif;
   overflow-wrap: anywhere;
@@ -33,7 +33,7 @@
 }
 .em-market h1,
 .em-market h3 {
-  font-family: var(--headline, 'Bricolage Grotesque'), Figtree, sans-serif;
+  font-family: var(--headline, 'Bricolage Grotesque'), EWText, sans-serif;
   line-height: 1.03;
   font-weight: 730;
   letter-spacing: -0.045em;
@@ -232,7 +232,7 @@
   color: var(--i);
   background: #ffbb45;
   font:
-    800 26px/1 Figtree,
+    800 26px/1 EWText,
     sans-serif;
   border-radius: 50%;
   overflow: hidden;
@@ -494,5 +494,25 @@
 @media (prefers-reduced-motion: reduce) {
   .em-market button {
     transition: none;
+  }
+}
+@media (max-width: 520px) {
+  .em-market nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    border: none;
+  }
+  .em-market nav button {
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    font-size: 14px;
+    overflow-wrap: normal;
+  }
+  .em-market nav button[aria-pressed='true'] {
+    background: var(--b);
+    color: white;
+    border-color: var(--b);
   }
 }

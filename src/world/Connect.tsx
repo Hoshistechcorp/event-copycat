@@ -63,7 +63,7 @@ export default function Connect({ ctx }: { ctx: any }) {
     prefs: Prefs = root.prefs?.[key] || defaults()
   const current: Room = root.rooms?.[e?.id] || blank()
   const [at, setAt] = useState(Date.now)
-  const [who, choose] = useState('')
+  const [who, choose] = useState<string>(() => ctx.q?.get('pass') || '')
   useEffect(() => {
     const n = setInterval(() => setAt(Date.now()), 10000)
     return () => clearInterval(n)
@@ -81,7 +81,13 @@ export default function Connect({ ctx }: { ctx: any }) {
   const host = role === 'host',
     guest = role === 'guest',
     adult = e?.age === 'adult'
-  const seat = guest ? seats.find((t) => t.id === who) || seats[0] : undefined
+  const seat = guest ? (who ? seats.find((t) => t.id === who) : seats[0]) : undefined
+  const visit = (path: string) => {
+    const params = new URLSearchParams()
+    if (e?.id) params.set('id', e.id)
+    if (seat) params.set('pass', seat.id)
+    go('/world/' + path + (params.size ? '?' + params.toString() : ''))
+  }
   const person: Person = seat ? room.people[seat.id] || {} : {}
   const member = (changes: Person, k = seat?.id) => {
     if (k) save({ people: { ...room.people, [k]: { ...room.people[k], ...changes } } })
@@ -122,7 +128,7 @@ export default function Connect({ ctx }: { ctx: any }) {
           <h1>{selected}</h1>
         </div>
         {page !== 'preferences' && e && (
-          <button className="ec-link" onClick={() => go('/world/event')}>
+          <button className="ec-link" onClick={() => visit('event')}>
             Event details <ArrowRight size={16} />
           </button>
         )}
@@ -133,14 +139,14 @@ export default function Connect({ ctx }: { ctx: any }) {
             key={path}
             className={page === path ? 'ec-on' : ''}
             aria-current={page === path ? 'page' : undefined}
-            onClick={() => go('/world/' + path)}
+            onClick={() => visit(path)}
           >
             <Icon size={17} />
             {title}
           </button>
         ))}
       </nav>
-      {guest && seats.length > 1 && page !== 'preferences' && (
+      {guest && seat && seats.length > 1 && page !== 'preferences' && (
         <label className="ec-person">
           Ticket in this preview
           <select value={seat?.id} onChange={(ev) => choose(ev.target.value)}>
@@ -155,6 +161,21 @@ export default function Connect({ ctx }: { ctx: any }) {
       <div key={[page, role, seat?.id, e?.id, key].join(':')}>
         {page === 'preferences' ? (
           <Settings prefs={prefs} apply={setPrefs} />
+        ) : e?.cancelled ? (
+          <div className="ec-box">
+            <h2>Event cancelled</h2>
+            <p>Guest access has closed.</p>
+            <button className="ec-primary" onClick={() => go('/world/tickets')}>
+              My tickets
+            </button>
+          </div>
+        ) : guest && who && !seat ? (
+          <div className="ec-box">
+            <h2>This pass is inactive.</h2>
+            <button className="ec-primary" onClick={() => go('/world/tickets')}>
+              My tickets
+            </button>
+          </div>
         ) : !e || (!host && !seat) ? (
           <div className="ec-box">
             <LockKeyhole />
@@ -164,7 +185,10 @@ export default function Connect({ ctx }: { ctx: any }) {
                 ? 'Reserve your place to see updates for this event.'
                 : 'Only attending guests and their host can open this event space.'}
             </p>
-            <button className="ec-primary" onClick={() => go('/world/' + (guest ? 'event' : special[0]))}>
+            <button
+              className="ec-primary"
+              onClick={() => (guest ? visit('event') : go('/world/' + special[0]))}
+            >
               {guest ? 'Find a place' : special[1]} <ArrowRight size={17} />
             </button>
           </div>
@@ -522,7 +546,11 @@ function Inbox({ ctx, host, adult, seat, seats, room: r, save, stamp, now }: Too
               </button>
             ))}
           {market.map((o: any) => (
-            <button key={o.id} className="ec-row" onClick={() => ctx.go('/world/offers')}>
+            <button
+              key={o.id}
+              className="ec-row"
+              onClick={() => ctx.go('/world/offers?id=' + encodeURIComponent(ctx.event.id))}
+            >
               <span>
                 <strong>{o.brandName}</strong>
                 <small>
@@ -538,7 +566,11 @@ function Inbox({ ctx, host, adult, seat, seats, room: r, save, stamp, now }: Too
             </button>
           ))}
           {requests.map((o: any) => (
-            <button key={o.id} className="ec-row" onClick={() => ctx.go('/world/venues?requests=1')}>
+            <button
+              key={o.id}
+              className="ec-row"
+              onClick={() => ctx.go('/world/venues?requests=1&id=' + encodeURIComponent(ctx.event.id))}
+            >
               <span>
                 <strong>{o.title}</strong>
                 <small>Venue · {o.status}</small>
@@ -932,7 +964,7 @@ function After({ ctx, seat, seats, room: r, save, member, person: p, host, prefs
     [message, note] = useState(p.review || ''),
     [score, rate] = useState(p.rating || 0)
   const [options, setOptions] = useState(r.choices || ['Saturday morning', 'Sunday afternoon'])
-  const checked = seats.filter((s) => s.status === 'used'),
+  const checked = seats.filter((s) => s.status === 'used' && !(s as Seat & { pending?: boolean }).pending),
     members = checked.filter((s) => r.people[s.id]?.circle)
   const ratings = checked.map((s) => r.people[s.id]?.rating).filter((n): n is number => !!n)
   const topics = r.choices || options,
@@ -940,6 +972,13 @@ function After({ ctx, seat, seats, room: r, save, member, person: p, host, prefs
   const target = recipients(seats, 'Circle members', r.people, prefs.marketing.includes('Inbox'))
   const news = r.updates.find((n) => n.marketing)
   const [saved, confirm] = useState(false)
+  if (!host && (seat as Seat & { pending?: boolean })?.pending)
+    return (
+      <div className="ec-box">
+        <h2>Entry still provisional</h2>
+        <p>Door staff need to reconcile this pass before you can leave feedback.</p>
+      </div>
+    )
   if (!host && seat?.status !== 'used')
     return (
       <div className="ec-box">

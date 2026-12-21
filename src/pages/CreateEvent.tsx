@@ -87,31 +87,55 @@ const CreateEvent = () => {
   const [submitMode, setSubmitMode] = useState<"draft" | "published" | "test" | null>(null);
   const [error, setError] = useState("");
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const draftLoadedRef = useRef(false);
+  const draftLoadedRef = useRef<string | null>(null);
+  const savedEvent = useRef<string | null>(null);
+  const submittingRef = useRef(false);
+  const completed = useRef(false);
+  const [storageWarning, warnStorage] = useState(false);
+  const [recoveryId, recover] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !user) navigate("/signin", { replace: true });
+  }, [authLoading, user, navigate]);
 
   const draftKey = user ? `ibloov_draft_event_${user.id}` : null;
 
-  // Restore prompt on mount
   useEffect(() => {
-    if (!draftKey || draftLoadedRef.current) return;
-    const raw = localStorage.getItem(draftKey);
-    if (raw) setRestoreOpen(true);
-    draftLoadedRef.current = true;
+    if (!draftKey || draftLoadedRef.current === draftKey) return;
+    if (draftLoadedRef.current) {
+      // Clear the previous account's in-memory form before accessing another account's draft.
+      window.location.reload();
+      return;
+    }
+    draftLoadedRef.current = draftKey;
+    try { setRestoreOpen(!!localStorage.getItem(draftKey)); }
+    catch { warnStorage(true); }
   }, [draftKey]);
 
-  // Auto-save (debounced) — text/JSON state only, not File blobs
+  const saveText = () => {
+    if (!draftKey || draftLoadedRef.current !== draftKey || completed.current) return false;
+    const snap = {
+      step, title, description, category, date, endDate, location, settings, invites,
+      performers: performers.map(({name, role}) => ({name, role})),
+      tiers, promoCodes, openToSponsorship, donateUrl, refundPolicy, videoUrl,
+      recoveryId: savedEvent.current, savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(snap));
+      warnStorage(false);
+      return true;
+    } catch {
+      warnStorage(true);
+      return false;
+    }
+  };
+
+  // Leave the previous draft untouched while the user decides whether to resume it.
   useEffect(() => {
-    if (!draftKey) return;
-    const t = setTimeout(() => {
-      const snap = {
-        step, title, description, category, imagePreview,
-        date, endDate, location, settings, invites, performers: performers.map((p) => ({ name: p.name, role: p.role, imagePreview: p.imagePreview })),
-        tiers, promoCodes, openToSponsorship, donateUrl, donateQrPreview, refundPolicy, videoUrl, savedAt: new Date().toISOString(),
-      };
-      try { localStorage.setItem(draftKey, JSON.stringify(snap)); } catch {}
-    }, 600);
+    if (!draftKey || restoreOpen || submitting || !draftLoadedRef.current) return;
+    const t = setTimeout(saveText, 600);
     return () => clearTimeout(t);
-  }, [draftKey, step, title, description, category, imagePreview, date, endDate, location, settings, invites, performers, tiers, promoCodes, openToSponsorship, donateUrl, donateQrPreview, refundPolicy, videoUrl]);
+  }, [draftKey, restoreOpen, submitting, step, title, description, category, date, endDate, location, settings, invites, performers, tiers, promoCodes, openToSponsorship, donateUrl, refundPolicy, videoUrl]);
 
   const restoreDraft = () => {
     if (!draftKey) return;
@@ -120,33 +144,40 @@ const CreateEvent = () => {
       if (snap.title !== undefined) setTitle(snap.title);
       if (snap.description !== undefined) setDescription(snap.description);
       if (snap.category) setCategory(snap.category);
-      if (snap.imagePreview) setImagePreview(snap.imagePreview);
+      if (typeof snap.recoveryId === "string" && /^[a-z0-9_-]+$/i.test(snap.recoveryId)) {
+        savedEvent.current = snap.recoveryId;
+        recover(snap.recoveryId);
+      }
       if (snap.date) setDate(snap.date);
       if (snap.endDate) setEndDate(snap.endDate);
       if (snap.location) setLocation(snap.location);
       if (snap.settings) setSettings(snap.settings);
       if (snap.invites) setInvites(snap.invites);
-      if (snap.performers) setPerformers(snap.performers.map((p: any) => ({ ...p, imageFile: null })));
+      if (snap.performers) setPerformers(snap.performers.map((p: any) => ({ ...p, imagePreview: null, imageFile: null })));
       if (snap.tiers) setTiers(snap.tiers);
       if (snap.promoCodes) setPromoCodes(snap.promoCodes);
       if (typeof snap.openToSponsorship === "boolean") setOpenToSponsorship(snap.openToSponsorship);
       if (typeof snap.donateUrl === "string") setDonateUrl(snap.donateUrl);
-      if (snap.donateQrPreview) setDonateQrPreview(snap.donateQrPreview);
+
       if (typeof snap.refundPolicy === "string") setRefundPolicy(snap.refundPolicy);
       if (typeof snap.videoUrl === "string") setVideoUrl(snap.videoUrl);
       if (typeof snap.step === "number") setStep(snap.step);
-      toast({ title: "Draft restored", description: "Picked up where you left off." });
-    } catch {}
+      toast({ title: "Draft restored", description: "Check your details and reattach any local image files." });
+    } catch {
+      toast({ title: "Draft could not be read", variant: "destructive" });
+      return;
+    }
     setRestoreOpen(false);
   };
 
   const discardDraft = () => {
-    if (draftKey) localStorage.removeItem(draftKey);
+    try { if (draftKey) localStorage.removeItem(draftKey); }
+    catch { warnStorage(true); }
     setRestoreOpen(false);
   };
 
   if (authLoading) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-  if (!user) { navigate("/signin"); return null; }
+  if (!user) return null;
 
   const validateStep = (s: number): string | null => {
     if (s === 0 && !title.trim()) return "Event title is required.";
@@ -192,53 +223,57 @@ const CreateEvent = () => {
   const updateTier = (i: number, field: keyof TicketTier, value: string) => { const u = [...tiers]; u[i] = { ...u[i], [field]: value }; setTiers(u); };
 
   const handleSaveLater = () => {
-    // Local-only save (autosave already covers it; this is the explicit confirmation).
-    if (!draftKey) return;
-    const snap = {
-      step, title, description, category, imagePreview,
-      date, endDate, location, settings, invites,
-      performers: performers.map((p) => ({ name: p.name, role: p.role, imagePreview: p.imagePreview })),
-      tiers, promoCodes, openToSponsorship, donateUrl, donateQrPreview, refundPolicy, savedAt: new Date().toISOString(),
-    };
-    try { localStorage.setItem(draftKey, JSON.stringify(snap)); } catch {}
-    toast({ title: "Saved", description: "Your draft is safe — come back anytime to finish." });
+    if (submittingRef.current || !saveText()) return;
+    toast({ title: "Draft saved on this device", description: "Reattach local images when you return." });
     navigate("/dashboard?tab=events");
   };
 
   const handleSubmit = async (mode: "draft" | "published" | "test") => {
-    // Drafts: skip strict validation, but require a title at minimum
+    if (submittingRef.current || savedEvent.current || restoreOpen) return;
+    // Validate every step before publication, including a draft restored at the last step.
     if (mode !== "draft") {
-      const e = validateStep(step); if (e) { setError(e); return; }
+      for (let i = 0; i < STEPS.length; i++) {
+        const e = validateStep(i); if (e) { setStep(i); setError(e); return; }
+      }
+      if (mode !== "test" && (!tiers.length || tiers.some(t =>
+        !Number.isSafeInteger(Number(t.quantity)) || Number(t.quantity) < 1 ||
+        (settings.is_paid && (!t.price.trim() || !Number.isFinite(Number(t.price)) || Number(t.price) < 0))
+      ))) { setError("Check each ticket price and quantity."); return; }
     } else if (!title.trim()) {
       setError("Add a title before saving as draft.");
       return;
     }
+    submittingRef.current = true;
     setError(""); setSubmitting(true); setSubmitMode(mode);
+    saveText();
+    let stage = "cover image";
+    try {
 
     let imageUrl: string | null = null;
     if (imageFile) {
       const ext = imageFile.name.split(".").pop();
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage.from("event-images").upload(path, imageFile);
-      if (upErr) { setError("Image upload failed: " + upErr.message); setSubmitting(false); setSubmitMode(null); return; }
+      if (upErr) throw upErr;
       imageUrl = supabase.storage.from("event-images").getPublicUrl(path).data.publicUrl;
     }
 
+    stage = "donation QR image";
     let donateQrUrl: string | null = null;
     if (donateQrFile) {
       const ext = donateQrFile.name.split(".").pop();
       const path = `${user.id}/donate-qr-${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage.from("event-images").upload(path, donateQrFile);
-      if (!upErr) donateQrUrl = supabase.storage.from("event-images").getPublicUrl(path).data.publicUrl;
+      if (upErr) throw upErr;
+      donateQrUrl = supabase.storage.from("event-images").getPublicUrl(path).data.publicUrl;
     }
 
     const isTest = mode === "test";
-    const status = mode === "draft" ? "draft" : "published";
+    stage = "event draft";
     // Test runs publish unlisted (only people with the link see it) so creators can validate demand.
     const visibility = isTest ? "unlisted" : settings.visibility;
     const finalDate = date || new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
 
-    // If any tier has a test fee %, the test run becomes paid (creator collects fraction of normal price)
     const testHasPaidTiers = false; // Test Runs are interest-only: no fee, no payment
 
     const { data: eventData, error: evErr } = await supabase.from("events").insert({
@@ -251,7 +286,7 @@ const CreateEvent = () => {
       venue_address: location.venue_address.trim() || null,
       category,
       image_url: imageUrl,
-      status,
+      status: "draft",
       event_format: location.event_format,
       online_url: location.online_url.trim() || null,
       location_reveal: location.location_reveal,
@@ -267,28 +302,16 @@ const CreateEvent = () => {
       video_url: videoUrl.trim() || null,
     } as any).select("id").single();
 
-    if (evErr || !eventData) { setError(evErr?.message || "Failed to create event."); setSubmitting(false); setSubmitMode(null); return; }
+    if (evErr || !eventData?.id) throw new Error("Unable to confirm this draft.");
     const eventId = eventData.id;
+    savedEvent.current = eventId;
+    saveText();
+    stage = "ticket tiers";
 
     // Tickets
     let tierInserts: any[];
     if (isTest && !testHasPaidTiers) {
       tierInserts = [{ event_id: eventId, name: "Interested", price: 0, quantity: 1000, description: "Tap RSVP if you'd come to this event.", test_fee_percent: 0 }];
-    } else if (isTest) {
-      // Test run with partial fee per tier
-      tierInserts = tiers.map((t) => {
-        const pct = Math.min(100, Math.max(0, parseFloat(t.test_fee_percent) || 0));
-        const fullPrice = parseFloat(t.price) || 0;
-        const testPrice = +(fullPrice * (pct / 100)).toFixed(2);
-        return {
-          event_id: eventId,
-          name: `${t.name.trim()} (Test ${pct}%)`,
-          price: testPrice,
-          quantity: parseInt(t.quantity) || 100,
-          description: t.description.trim() || `Test-run pricing — ${pct}% of full price`,
-          test_fee_percent: pct,
-        };
-      });
     } else {
       tierInserts = tiers.map((t) => ({
         event_id: eventId,
@@ -299,7 +322,9 @@ const CreateEvent = () => {
         test_fee_percent: 0,
       }));
     }
-    await supabase.from("ticket_tiers").insert(tierInserts);
+    const { error: tierError } = await supabase.from("ticket_tiers").insert(tierInserts);
+    if (tierError) throw tierError;
+    stage = "performers";
 
     // Performers
     const validPerformers = performers.filter((p) => p.name.trim());
@@ -310,18 +335,21 @@ const CreateEvent = () => {
           const ext = p.imageFile.name.split(".").pop();
           const path = `performers/${eventId}/${crypto.randomUUID()}.${ext}`;
           const { error: upErr } = await supabase.storage.from("avatars").upload(path, p.imageFile);
-          if (!upErr) avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+          if (upErr) throw upErr;
+          avatarUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
         }
         return { event_id: eventId, name: p.name.trim(), role: p.role.trim() || "Performer", avatar_url: avatarUrl };
       }));
-      await supabase.from("performers").insert(perfInserts);
+      const { error: performerError } = await supabase.from("performers").insert(perfInserts);
+      if (performerError) throw performerError;
     }
 
     // Promo codes (skip on test)
     if (!isTest) {
       const validPromos = promoCodes.filter((p) => p.code.trim());
       if (validPromos.length > 0) {
-        await supabase.from("promo_codes").insert(validPromos.map((p) => ({
+        stage = "promotion codes";
+        const { error: promoError } = await supabase.from("promo_codes").insert(validPromos.map((p) => ({
           event_id: eventId,
           code: p.code.trim().toUpperCase(),
           discount_type: p.discount_type,
@@ -329,20 +357,33 @@ const CreateEvent = () => {
           max_uses: p.max_uses ? parseInt(p.max_uses) : null,
           active: true,
         })));
+        if (promoError) throw promoError;
       }
 
       // CSV invites
       const validInvites = invites.filter((i) => i.email.trim());
       if (validInvites.length > 0) {
-        await supabase.from("event_invites").insert(validInvites.map((i) => ({
+        stage = "guest invitations";
+        const { error: inviteError } = await supabase.from("event_invites").insert(validInvites.map((i) => ({
           event_id: eventId,
           email: i.email.trim().toLowerCase(),
           name: i.name.trim() || null,
         })));
+        if (inviteError) throw inviteError;
       }
     }
 
-    if (draftKey) localStorage.removeItem(draftKey);
+    if (mode !== "draft") {
+      stage = "publication";
+      const { data: published, error: publicationError } = await supabase.from("events")
+        .update({ status: "published" }).eq("id", eventId).eq("host_id", user.id)
+        .eq("status", "draft").select("id").single();
+      if (publicationError || !published?.id) throw new Error("Publication not confirmed");
+    }
+
+    completed.current = true;
+    try { if (draftKey) localStorage.removeItem(draftKey); }
+    catch { toast({ title: "Event saved. Your device still has a draft copy." }); }
 
     if (mode === "draft") {
       toast({ title: "Draft saved", description: "Find it under My Events to finish later." });
@@ -352,6 +393,17 @@ const CreateEvent = () => {
       navigate("/events/" + eventId);
     } else {
       navigate("/events/" + eventId);
+    }
+    } catch {
+      recover(savedEvent.current);
+      saveText();
+      setError("Could not confirm " + stage + ". " + (savedEvent.current ?
+        "Review the saved event before continuing. Some details may already be saved." :
+        "Your form is still open. Check My Events before retrying."));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+      setSubmitMode(null);
     }
   };
 
@@ -710,17 +762,24 @@ const CreateEvent = () => {
             })}
           </div>
 
-          {error && <div className="p-3 rounded-xl bg-destructive/10 text-destructive text-sm font-medium mb-6">{error}</div>}
+          {storageWarning && <p role="alert">Draft storage is unavailable. Keep this page open.</p>}
+          {recoveryId && <div role="status" className="mb-4 rounded-xl border p-4">
+            <p>This form has a saved event. Review it before publishing to avoid duplicates.</p>
+            <Button type="button" onClick={() => navigate("/edit-event/" + recoveryId)}>Review saved event</Button>
+          </div>}
+          {error && <div role="alert" className="p-3 rounded-xl bg-destructive/10 text-destructive text-sm font-medium mb-6">{error}</div>}
 
+          <fieldset disabled={submitting} className="min-w-0">
           <AnimatePresence mode="wait">
             <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="min-h-[300px]">
               {renderStep()}
             </motion.div>
           </AnimatePresence>
+          </fieldset>
 
           <div className="flex flex-col sm:flex-row gap-2 mt-10">
             {step > 0 && (
-              <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" onClick={goBack}>
+              <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" disabled={submitting} onClick={goBack}>
                 <ChevronLeft className="h-4 w-4 mr-1" /> Back
               </Button>
             )}
@@ -734,13 +793,13 @@ const CreateEvent = () => {
             <div className="flex-1" />
             {isLastStep ? (
               <div className="grid grid-cols-1 sm:flex sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
-                <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" disabled={submitting} onClick={() => handleSubmit("draft")}>
+                <Button type="button" variant="outline" className="rounded-xl h-12 font-bold" disabled={submitting || !!recoveryId} onClick={() => handleSubmit("draft")}>
                   {submitting && submitMode === "draft" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save as Draft"}
                 </Button>
-                <Button type="button" variant="outline" className="rounded-xl h-12 font-bold border-amber-500/40 text-amber-600 hover:bg-amber-500/10 hover:text-amber-700" disabled={submitting} onClick={() => handleSubmit("test")} title="Publish unlisted, free RSVP — share the link to gauge interest">
+                <Button type="button" variant="outline" className="rounded-xl h-12 font-bold border-amber-500/40 text-amber-600 hover:bg-amber-500/10 hover:text-amber-700" disabled={submitting || !!recoveryId} onClick={() => handleSubmit("test")} title="Publish unlisted, free RSVP — share the link to gauge interest">
                   {submitting && submitMode === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <><FlaskConical className="h-4 w-4 mr-1.5" /> Test Run</>}
                 </Button>
-                <Button type="button" className="rounded-xl h-12 font-bold" disabled={submitting} onClick={() => handleSubmit("published")}>
+                <Button type="button" className="rounded-xl h-12 font-bold" disabled={submitting || !!recoveryId} onClick={() => handleSubmit("published")}>
                   {submitting && submitMode === "published" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Publish Event"}
                 </Button>
               </div>
@@ -757,7 +816,7 @@ const CreateEvent = () => {
         </motion.div>
       </div>
 
-      <AlertDialog open={restoreOpen} onOpenChange={setRestoreOpen}>
+      <AlertDialog open={restoreOpen}>
         <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Resume your draft?</AlertDialogTitle>

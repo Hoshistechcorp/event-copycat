@@ -46,6 +46,16 @@ const Navbar = () => {
     closeSheet();
   };
 
+  const currentQuery = location.pathname === "/events" ? new URLSearchParams(location.search).get("q") ?? "" : "";
+  const [search, setSearch] = useState(currentQuery);
+  useEffect(() => setSearch(currentQuery), [currentQuery, location.pathname]);
+  const submitSearch = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const term = search.trim();
+    setSearch(term);
+    handleNavigate(term ? "/events?" + new URLSearchParams({ q: term }).toString() : "/events");
+  };
+
   const handleCreateEvents = (e: React.MouseEvent) => {
     e.preventDefault();
     closeSheet();
@@ -105,14 +115,16 @@ const Navbar = () => {
         </div>
 
         <div className="hidden lg:flex items-center flex-1 max-w-md mx-6 xl:mx-8">
-          <div className="relative w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search experiences..."
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-secondary text-sm text-foreground placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+          <form role="search" aria-label="Find events" onSubmit={submitSearch} className="relative w-full">
+            <input  type="search" inputMode="search" maxLength={120} autoComplete="off"
+              aria-label="Search events" placeholder="Search events" name="q"
+              value={search} onChange={e => setSearch(e.target.value)}
+              className="w-full h-10 pl-4 pr-11 rounded-full bg-secondary text-sm text-foreground placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/30 transition-all"
             />
-          </div>
+            <button type="submit" aria-label="Submit event search" className="absolute inset-y-0 right-0 w-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary focus-visible:ring-2">
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
         </div>
 
         <div className="flex items-center gap-1.5 md:gap-3 flex-shrink-0">
@@ -261,17 +273,16 @@ const Navbar = () => {
 
               {/* Search */}
               <div className="px-4 py-3 border-b border-border">
-                <div className="relative w-full">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <input
-                    ref={mobileSearchRef}
-                    type="search"
-                    inputMode="search"
-                    autoComplete="off"
-                    placeholder="Search experiences..."
-                    className="w-full h-11 pl-10 pr-4 rounded-full bg-secondary text-sm text-foreground placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                <form role="search" aria-label="Find events" onSubmit={submitSearch} className="relative w-full">
+                  <input ref={mobileSearchRef} type="search" inputMode="search" maxLength={120} autoComplete="off"
+                    aria-label="Search events" placeholder="Search events" name="q"
+                    value={search} onChange={e => setSearch(e.target.value)}
+                    className="w-full h-11 pl-4 pr-11 rounded-full bg-secondary text-sm text-foreground placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                   />
-                </div>
+                  <button type="submit" aria-label="Submit event search" className="absolute inset-y-0 right-0 w-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary focus-visible:ring-2">
+                    <Search className="h-4 w-4" />
+                  </button>
+                </form>
               </div>
 
               {/* Quick actions for signed-in users */}

@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { ArrowRight, ArrowUpRight, CalendarCheck, CircleCheck } from 'lucide-react'
-import { slug, uid, names, atLocation, money, localDate } from './data'
-import { getSpaces } from './Places'
+import { useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, CalendarCheck, Sparkles } from 'lucide-react'
+import { uid, atLocation, money, localDate } from './data'
+import { getSpaces, venueBudget } from './Places'
 const steps = ['The idea', 'Place & price', 'Review']
 const links = [
   ['Before', 'Booking requests', 'venues'],
@@ -11,50 +11,120 @@ const links = [
   ['During', 'Event room', 'room'],
   ['After', 'Reviews & next event', 'after'],
 ]
+const categories = ['Music', 'Arts', 'Food', 'Social', 'Sport', 'Business', 'Other']
+const quantity = (value: unknown, fallback: number) => {
+  const n = Number(value)
+  return Number.isSafeInteger(n) && n > 0 && n <= 1000000 ? n : fallback
+}
+
+// Never merge unreviewed fields such as prices, publication, age or sponsor consent.
+export function proposedPlan(value: any, id: string | null, cities: string[]) {
+  if (!id || typeof value?.proposalId !== 'string' || value.proposalId !== id) return null
+  const city = cities.find((n) => n.toLowerCase() === String(value.city).trim().toLowerCase())
+  if (!city) return null
+  const budget = Number(value.budget)
+  return {
+    city,
+    title: typeof value.title === 'string' ? value.title.trim().slice(0, 88) : '',
+    category:
+      categories.find((x) => x.toLowerCase() === String(value.category).trim().toLowerCase()) || 'Other',
+    capacity: quantity(value.capacity, 50),
+    budget: Number.isFinite(budget) && budget >= 0 && budget <= 1e12 ? budget : 0,
+  }
+}
 export default function Create({ ctx }: any) {
   const { event: e, all, store, go, city, update, selectEvent } = ctx
-  const spaces = getSpaces({
-    ...store,
-    requests: store.requests.filter((r: any) => !store.draft?.draftId || r.eventId !== store.draft.draftId),
-  })
-  const selected = spaces.find((s) => s.id === ctx.q.get('space'))
+  const proposalId = ctx.page === 'create' ? ctx.q.get('proposal') : null
+  const [proposal] = useState(() => proposedPlan(store.kiaDraft, proposalId, ctx.cityNames))
   const [step, next] = useState(0),
     [warning, warn] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const fromVenue = ctx.page === 'create' && !!ctx.q.get('space')
+  const newPlan =
+    !!proposal || (fromVenue && (!ctx.q.get('draft') || ctx.q.get('draft') !== store.draft?.draftId))
+  const [savedId] = useState(() => (newPlan ? undefined : store.draft?.draftId))
+  const dateParam = ctx.q.get('date') || ''
+  const hoursParam = quantity(ctx.q.get('hours'), 0)
+  const budgetParam = venueBudget(ctx.q.get('budget'))
+  const spaces = getSpaces({
+    ...store,
+    requests: (store.requests || []).filter((r: any) => !savedId || r.eventId !== savedId),
+  })
+  const selected = proposal ? undefined : spaces.find((s) => s.id === ctx.q.get('space'))
   const [d, set] = useState<any>(() => ({
-    ...(store.draft || {
-      city: selected?.city || city,
-      title: '',
-      category: 'Music',
-      age: 'adult',
-      date: '',
-      capacity: Math.min(selected?.capacity || 100, Number(ctx.q.get('size')) || 50),
-      space: selected?.id || '',
-      venue: '',
-      price: 0,
-      budget: 0,
-      hours: 3,
-      description: '',
-      offers: false,
-      mode: 'Event',
-      repeat: 1,
-    }),
+    city: selected?.city || city,
+    title: '',
+    category: 'Music',
+    age: 'adult',
+    date: '',
+    capacity: Math.min(selected?.capacity || 100, 50),
+    space: '',
+    venue: '',
+    price: 0,
+    budget: 0,
+    hours: 3,
+    description: '',
+    offers: false,
+    mode: 'Event',
+    repeat: 1,
+    ...(proposal || (!newPlan && store.draft) || {}),
     ...(selected
       ? {
           city: selected.city,
           space: selected.id,
           venue: '',
-          ...(store.draft && selected.city !== store.draft.city ? { budget: 0, price: 0, date: '' } : {}),
+          ...(!newPlan && store.draft && selected.city !== store.draft.city
+            ? { budget: 0, price: 0, date: '' }
+            : {}),
+          ...(budgetParam ? { budget: budgetParam } : {}),
+          ...(hoursParam && hoursParam <= 24 ? { hours: hoursParam } : {}),
+          ...(/^\d{4}-\d{2}-\d{2}$/.test(dateParam) && Number.isFinite(Date.parse(dateParam))
+            ? { date: dateParam + 'T' + ((!newPlan && store.draft?.date?.slice(11, 16)) || '18:00') }
+            : {}),
         }
       : {}),
-    ...(Number(ctx.q.get('size')) > 0 ? { capacity: Math.min(1000000, Number(ctx.q.get('size'))) } : {}),
+    ...(!proposal && quantity(ctx.q.get('size'), 0) ? { capacity: quantity(ctx.q.get('size'), 50) } : {}),
   }))
+  if (proposalId && !proposal)
+    return (
+      <div className="ew-shell ew-pad ew-stack">
+        <h2>Plan unavailable</h2>
+        <p role="alert">
+          That suggestion has expired or its city is missing. Choose a city and ask Kia for a fresh plan.
+        </p>
+        <button className="ew-line" onClick={() => go('/world/create')}>
+          {store.draft ? 'Resume saved draft' : 'Open event studio'}
+        </button>
+      </div>
+    )
+  const differentDraft = !!store.draft && (newPlan || savedId !== store.draft.draftId)
+  const consume = proposal && proposalId === store.kiaDraft?.proposalId ? { kiaDraft: null } : {}
+  const saveDraft = (browse: boolean) => {
+    if (
+      differentDraft &&
+      !confirm(
+        'Replace your saved draft “' +
+          (store.draft.title || 'Untitled') +
+          '” with this plan? Cancel to keep your saved draft.',
+      )
+    )
+      return
+    update({ ...consume, draft: { ...d, draftId: d.draftId || uid() }, city: d.city, role: 'host' })
+    go(browse ? '/world/venues?draft=1' : '/world/host')
+  }
+  const switchStep = (index: number) => {
+    next(index)
+    warn('')
+    heading.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }
   const edit = (patch: any) => {
     set({ ...d, ...patch })
     warn('')
   }
   const space = spaces.find((s) => s.id === d.space),
     [, film, currency, zone] = ctx.lookup(d.city)
-  const quote = store.requests.find(
+  const quote = (store.requests || []).find(
     (r: any) =>
       d.draftId &&
       r.eventId === d.draftId &&
@@ -78,6 +148,10 @@ export default function Create({ ctx }: any) {
         (!s.blocked.includes(d.date.slice(0, 10)) &&
           s.week.includes(new Date(d.date.slice(0, 10) + 'T12:00Z').getUTCDay()))),
   )
+  const digits =
+    new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ??
+    2
+  const increment = 10 ** -digits
   if (ctx.page === 'host') {
     const mine = all.filter((o: any) => !o.sample),
       tickets = store.tickets.filter((t: any) => t.eventId === e.id && ['valid', 'used'].includes(t.status))
@@ -171,7 +245,13 @@ export default function Create({ ctx }: any) {
                   {j}
                 </label>
               ))}
-              <button className="ew-line" onClick={() => selectEvent(e.id)}>
+              <button
+                className="ew-line"
+                onClick={() => {
+                  ctx.setRole('guest')
+                  selectEvent(e.id)
+                }}
+              >
                 Guest view
               </button>
               {!e.sample && !e.cancelled && (
@@ -264,7 +344,8 @@ export default function Create({ ctx }: any) {
           offers: d.age === 'adult' && d.offers,
         }))
       update({
-        draft: null,
+        ...consume,
+        ...(!differentDraft ? { draft: null } : {}),
         requests: store.requests.map((r: any) =>
           d.draftId && d.draftId === r.eventId ? { ...r, eventId: items[0].id, eventTitle: d.title } : r,
         ),
@@ -281,7 +362,34 @@ export default function Create({ ctx }: any) {
   return (
     <div className="ew-shell ew-pad ew-stack">
       <p className="ew-kicker">Event studio · Step {step + 1} / 3</p>
-      <h2>{steps[step]}</h2>
+      <h2 tabIndex={-1} ref={heading} aria-live="polite">
+        {steps[step]}
+      </h2>
+      {proposal && (
+        <div className="ew-alert ew-stack" role="status">
+          <strong className="ew-row">
+            <Sparkles size={18} aria-hidden />
+            Kia’s suggested plan
+          </strong>
+          <p>
+            {d.city} · {d.capacity} guests ·{' '}
+            {d.budget > 0 ? money(+d.budget, currency) + ' budget' : 'Budget open'}. Review every detail
+            before creating your preview.
+          </p>
+          {differentDraft && (
+            <p>
+              Your draft “{store.draft.title || 'Untitled'}” stays saved. Saving this plan instead needs
+              your confirmation.
+            </p>
+          )}
+        </div>
+      )}
+      {differentDraft && !proposal && (
+        <p className="ew-alert" role="status">
+          Your draft “{store.draft.title || 'Untitled'}” stays saved. Saving this plan instead needs your
+          confirmation.
+        </p>
+      )}
       <div className="ew-duo">
         <form
           className="ew-form ew-panel"
@@ -301,9 +409,7 @@ export default function Create({ ctx }: any) {
               return
             }
             if (step < 2) {
-              next(step + 1)
-              warn('')
-              window.scrollTo(0, 0)
+              switchStep(step + 1)
             } else start()
           }}
         >
@@ -336,7 +442,7 @@ export default function Create({ ctx }: any) {
                 <label>
                   Category
                   <select value={d.category} onChange={(e) => edit({ category: e.target.value })}>
-                    {['Music', 'Arts', 'Food', 'Social', 'Sport', 'Business', 'Other'].map((c) => (
+                    {categories.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </select>
@@ -393,7 +499,7 @@ export default function Create({ ctx }: any) {
                     min="1"
                     max="1000000"
                     value={d.capacity}
-                    onChange={(e) => edit({ capacity: e.target.value, space: '' })}
+                    onChange={(e) => edit({ capacity: e.target.value })}
                   />
                 </label>
                 <label>
@@ -401,6 +507,7 @@ export default function Create({ ctx }: any) {
                   <input
                     type="number"
                     min="0"
+                    step={increment}
                     value={d.budget}
                     onChange={(e) => edit({ budget: e.target.value })}
                   />
@@ -459,14 +566,14 @@ export default function Create({ ctx }: any) {
                   required
                   type="number"
                   min="0"
-                  step={currency === 'JPY' ? 1 : 0.01}
+                  step={increment}
                   max="100000000"
                   value={d.price}
                   onChange={(e) => edit({ price: e.target.value })}
                 />
               </label>
               {d.age === 'adult' ? (
-                <label>
+                <label className="ew-row">
                   <input
                     type="checkbox"
                     checked={d.offers}
@@ -480,9 +587,20 @@ export default function Create({ ctx }: any) {
             </>
           ) : (
             <>
-              <h3>Ready for a rehearsal?</h3>
+              <h3>{d.title}</h3>
               <p>
-                {d.mode} · {d.repeat} session(s) · {money(+d.price, currency)} per guest
+                {d.date.replace('T', ' · ')} · {zone}
+              </p>
+              <p>
+                {space?.title || d.venue} · {d.city} · {d.capacity} guests
+              </p>
+              <p>
+                {d.age === 'adult' ? 'Adults 18+' : 'All ages'} · {d.hours}{' '}
+                {Number(d.hours) === 1 ? 'hour' : 'hours'}
+              </p>
+              <p>
+                {d.mode} · {d.repeat} {d.repeat === 1 ? 'session' : 'sessions'} ·{' '}
+                {money(+d.price, currency)} per guest
               </p>
               <p>{d.offers ? 'Hosts decide which offers appear.' : 'Sponsor offers off.'}</p>
               <p>
@@ -499,7 +617,7 @@ export default function Create({ ctx }: any) {
           {warning && <p role="alert">{warning}</p>}
           <div className="ew-row">
             {step > 0 && (
-              <button type="button" className="ew-line" onClick={() => next(step - 1)}>
+              <button type="button" className="ew-line" onClick={() => switchStep(step - 1)}>
                 Back
               </button>
             )}
@@ -508,14 +626,7 @@ export default function Create({ ctx }: any) {
               <ArrowRight size={16} />
             </button>
           </div>
-          <button
-            className="ew-text"
-            type="button"
-            onClick={() => {
-              update({ draft: { ...d, draftId: d.draftId || uid() } })
-              go('/world/host')
-            }}
-          >
+          <button className="ew-text" type="button" onClick={() => saveDraft(false)}>
             Save draft and exit
           </button>
         </form>
@@ -536,20 +647,18 @@ export default function Create({ ctx }: any) {
               </b>
               <p>
                 {d.budget > 0
-                  ? money(d.budget - cost, currency) + ' left in this session’s budget'
+                  ? cost > d.budget
+                    ? money(cost - d.budget, currency) + ' over budget'
+                    : cost === Number(d.budget)
+                      ? 'This uses the full session budget.'
+                      : money(d.budget - cost, currency) + ' left in this session’s budget'
                   : quote
                     ? 'Confirmed in preview for ' + quote.date
                     : 'Venue estimate only. Confirm dates with the owner.'}
               </p>
             </>
           )}
-          <button
-            className="ew-line"
-            onClick={() => {
-              update({ draft: { ...d, draftId: d.draftId || uid() }, city: d.city })
-              go('/world/venues?draft=1')
-            }}
-          >
+          <button className="ew-line" onClick={() => saveDraft(true)}>
             Save and browse spaces
           </button>
           <button className="ew-text" onClick={() => go('/create-event')}>

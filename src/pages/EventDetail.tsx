@@ -36,8 +36,31 @@ const EventDetail = () => {
   const [selectedTicket, setSelectedTicket] = useState(0);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [rsvpOpen, setRsvpOpen] = useState(false);
-  const [hasTicket, setHasTicket] = useState(false);
-  const [rsvpStatus, setRsvpStatus] = useState<string | null>(null);
+  const scope = user?.id ?? "visitor";
+  const saveKey = "ibloov.legacy.saved." + scope + "." + id;
+  const [savedKey, setSavedKey] = useState("");
+  useEffect(() => {
+    const read = () => {
+      try { setSavedKey(localStorage.getItem(saveKey) === "1" ? saveKey : ""); }
+      catch { setSavedKey(""); }
+    };
+    read();
+    window.addEventListener("storage", read);
+    return () => window.removeEventListener("storage", read);
+  }, [saveKey]);
+  const saved = savedKey === saveKey;
+  const toggleSaved = () => {
+    try {
+      if (saved) localStorage.removeItem(saveKey);
+      else localStorage.setItem(saveKey, "1");
+      setSavedKey(saved ? "" : saveKey);
+      toast({ title: saved ? "Removed from saved events" : "Saved on this device", description: saved ? undefined : "Find this under Saved on the events page." });
+    } catch { toast({ title: "Could not save on this device", variant: "destructive" }); }
+  };
+
+  const [access, setAccess] = useState<{key: string; ticket: boolean; rsvp: string | null} | null>(null);
+  const hasTicket = access?.key === saveKey && access.ticket;
+  const rsvpStatus = access?.key === saveKey ? access.rsvp : null;
   const hasRsvp = rsvpStatus !== null;
   const isGoing = rsvpStatus === "going";
   const [sponsorOpen, setSponsorOpen] = useState(false);
@@ -45,15 +68,16 @@ const EventDetail = () => {
 
   useEffect(() => {
     if (!user || !isDbId) return;
+    let active = true;
     (async () => {
       const [{ data: tix }, { data: rsvp }] = await Promise.all([
         supabase.from("ticket_purchases").select("id").eq("event_id", id!).eq("buyer_user_id", user.id).limit(1),
         supabase.from("rsvps").select("id, status").eq("event_id", id!).eq("user_id", user.id).limit(1),
       ]);
-      setHasTicket((tix?.length || 0) > 0);
-      setRsvpStatus(rsvp?.[0]?.status ?? null);
+      if (active) setAccess({ key: saveKey, ticket: (tix?.length || 0) > 0, rsvp: rsvp?.[0]?.status ?? null });
     })();
-  }, [user, id, isDbId]);
+    return () => { active = false; };
+  }, [user, id, isDbId, saveKey]);
 
   if (isLoading && isDbId) {
     return <div className="min-h-screen bg-background"><Navbar /><div className="flex items-center justify-center py-32"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div><Footer /></div>;
@@ -87,8 +111,24 @@ const EventDetail = () => {
   const isHybrid = event.event_format === "hybrid";
   const isTestRun = typeof event.title === "string" && /^\[Test Run\]/i.test(event.title);
   const cleanTitle = isTestRun ? event.title.replace(/^\[Test Run\]\s*/i, "") : event.title;
+  const publicListing = !isDbId || event.visibility === "public";
+  const shareUrl = window.location.origin + window.location.pathname;
   const copyShare = async () => {
-    try { await navigator.clipboard.writeText(window.location.href); toast({ title: "Link copied" }); } catch {}
+    if (!publicListing) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({ title: "Event link copied" });
+    } catch {
+      window.prompt("Copy the public event link", shareUrl);
+    }
+  };
+  const share = async () => {
+    if (!publicListing) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: cleanTitle, url: shareUrl }); return; }
+      catch (error) { if (error instanceof Error && error.name === "AbortError") return; }
+    }
+    await copyShare();
   };
 
   return (
@@ -103,10 +143,14 @@ const EventDetail = () => {
             <Link to="/events"><ArrowLeft className="w-4 h-4" /> Back</Link>
           </Button>
         </div>
-        <div className="absolute top-4 right-4 md:top-6 md:right-8 flex gap-2">
-          <Button variant="secondary" size="icon" className="rounded-full shadow-lg h-9 w-9"><Heart className="w-4 h-4" /></Button>
-          <Button variant="secondary" size="icon" className="rounded-full shadow-lg h-9 w-9"><Share2 className="w-4 h-4" /></Button>
-        </div>
+        {publicListing && <div className="absolute top-4 right-4 md:top-6 md:right-8 flex gap-2">
+          <Button variant="secondary" size="icon" className="rounded-full shadow-lg h-11 w-11" aria-label={saved ? "Remove saved event" : "Save event"} aria-pressed={saved} onClick={toggleSaved}>
+            <Heart className={saved ? "w-5 h-5 fill-rose-500 text-rose-500" : "w-5 h-5"} />
+          </Button>
+          <Button variant="secondary" size="icon" aria-label="Share event" onClick={share} className="rounded-full shadow-lg h-11 w-11">
+            <Share2 className="w-5 h-5" />
+          </Button>
+        </div>}
       </section>
 
       <section className="container px-4 md:px-8 -mt-16 relative z-10 pb-16">
@@ -125,9 +169,9 @@ const EventDetail = () => {
                       Interest only: RSVP to tell the host you'd come. No payment is taken, no ticket is issued and nothing is guaranteed, including that the event will happen.
                     </p>
                   </div>
-                  <Button size="sm" variant="outline" className="rounded-xl shrink-0 hidden sm:inline-flex" onClick={copyShare}>
-                    <Copy className="h-3.5 w-3.5 mr-1" /> Share
-                  </Button>
+                  {publicListing && <Button size="sm" variant="outline" className="rounded-xl shrink-0 hidden sm:inline-flex" onClick={copyShare}>
+                    <Copy className="h-3.5 w-3.5 mr-1" /> Copy link
+                  </Button>}
                 </div>
               </div>
             )}
@@ -352,7 +396,7 @@ const EventDetail = () => {
       <CheckoutModal open={checkoutOpen} onOpenChange={setCheckoutOpen} event={event} selectedTicketIndex={selectedTicket} />
       {isDbId && <RsvpDialog open={rsvpOpen} onOpenChange={setRsvpOpen} eventId={id!} eventTitle={event.title} onRsvped={async () => {
         const { data } = await supabase.from("rsvps").select("status").eq("event_id", id!).eq("user_id", user?.id ?? "").limit(1);
-        setRsvpStatus(data?.[0]?.status ?? "going");
+        setAccess({ key: saveKey, ticket: hasTicket, rsvp: data?.[0]?.status ?? null });
       }} />}
 
       <Dialog open={sponsorOpen} onOpenChange={(o) => {

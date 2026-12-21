@@ -75,6 +75,13 @@ const date = (s: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
+export const marketDate = (e: Listing & { zone?: string }, full = false) =>
+  new Date(e.date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(full ? { year: 'numeric' } : {}),
+    timeZone: e.zone || 'UTC',
+  })
 const dateOptions = (s: string) => s?.slice(0, 10) || day()
 const key = () => crypto.randomUUID()
 const toggle = (a: string[], s: string) => (a.includes(s) ? a.filter((x) => x !== s) : [...a, s])
@@ -271,7 +278,7 @@ function Builder({
     >
       <h3>{e.title}</h3>
       <small>
-        {e.city} · {date(e.date)} · {e.capacity} capacity
+        {e.city} · {marketDate(e, true)} · {e.capacity} capacity
       </small>
       <label>
         Offer type
@@ -589,9 +596,11 @@ export default function Market({ ctx }: { ctx: any }) {
   const host = ctx.page === 'offers',
     agency = ctx.page === 'agency'
   const m: MarketState = { ...initial, ...ctx.store.market }
-  const all: Listing[] = ctx.events.filter((e: Listing) => future(e))
+  const all: Listing[] = ctx.events.filter(
+    (e: Listing) => future(e) && !e.testRun && Date.parse(e.date) > Date.now(),
+  )
   const [tab, choose] = useState(host ? 'Offers' : 'Discover')
-  const [scope, filterOnly] = useState(false)
+  const [scope, filterOnly] = useState(() => host && !!ctx.event?.id && ctx.q?.get('id') === ctx.event.id)
   const [actor, take] = useState(agency ? 'studio' : 'dawn')
   const [f, setF] = useState(fresh(ctx.city))
   const [note, say] = useState('')
@@ -655,9 +664,11 @@ export default function Market({ ctx }: { ctx: any }) {
     choose('Offers')
   }
   const chosen = modal?.e
-  const focal = all.find((e) => e.city === ctx.city) || ctx.event
+  const focal = (!host && all.find((e) => e.city === (f.city || ctx.city))) || ctx.event
   const invited = (e: Listing, id: string) => m.invites.includes(e.id + ':' + id)
-  const cityOptions = Array.from(new Set<string>([ctx.city, ...all.map((e) => e.city)]))
+  const cityOptions = Array.from(
+    new Set<string>([ctx.city, ...(ctx.cityNames || []), ...all.map((e) => e.city)]),
+  )
     .filter(Boolean)
     .sort()
   const isPaid = limit(p.id) > 3
@@ -839,7 +850,7 @@ export default function Market({ ctx }: { ctx: any }) {
           )}
           {found.map((e) => (
             <div className="em-result" key={e.id}>
-              <div className="em-date">{date(e.date).slice(0, 6)}</div>
+              <div className="em-date">{marketDate(e)}</div>
               <div>
                 <small>
                   {e.city} · {e.category} · {e.capacity} places ·{' '}
@@ -930,41 +941,43 @@ export default function Market({ ctx }: { ctx: any }) {
             Preview controls apply to sample events only. All-ages events require a separate sponsorship
             review.
           </small>
-          {all.map((e) => {
-            const ids = Array.from(new Set(wanted(e).map((a) => a.brandId)))
-            const todo = ids.filter((id) => !invited(e, id))
-            return (
-              <div className="em-result" key={e.id}>
-                <div className="em-date">{date(e.date).slice(0, 6)}</div>
-                <div>
-                  <small>
-                    {e.city} ·{' '}
-                    {e.age !== 'adult'
-                      ? 'Restricted'
-                      : prefs(m, e).enabled && !m.paused
-                        ? 'Open'
-                        : 'Closed'}
-                  </small>
-                  <h3>{e.title}</h3>
-                  <small>{ids.length} matching brands</small>
+          {[...all]
+            .sort((a, b) => Number(b.id === ctx.event?.id) - Number(a.id === ctx.event?.id))
+            .map((e) => {
+              const ids = Array.from(new Set(wanted(e).map((a) => a.brandId)))
+              const todo = ids.filter((id) => !invited(e, id))
+              return (
+                <div className="em-result" key={e.id}>
+                  <div className="em-date">{marketDate(e)}</div>
+                  <div>
+                    <small>
+                      {e.city} ·{' '}
+                      {e.age !== 'adult'
+                        ? 'Restricted'
+                        : prefs(m, e).enabled && !m.paused
+                          ? 'Open'
+                          : 'Closed'}
+                    </small>
+                    <h3>{e.title}</h3>
+                    <small>{ids.length} matching brands</small>
+                  </div>
+                  <div className="em-actions">
+                    <button onClick={() => show({ type: 'Offer preferences', e })}>Manage</button>
+                    <button
+                      disabled={!todo.length}
+                      onClick={() =>
+                        update(
+                          { invites: [...m.invites, ...todo.map((id) => e.id + ':' + id)] },
+                          'Invitations added to matching brand alerts in this preview.',
+                        )
+                      }
+                    >
+                      {!todo.length && ids.length ? 'Invited' : 'Invite brands'}
+                    </button>
+                  </div>
                 </div>
-                <div className="em-actions">
-                  <button onClick={() => show({ type: 'Offer preferences', e })}>Manage</button>
-                  <button
-                    disabled={!todo.length}
-                    onClick={() =>
-                      update(
-                        { invites: [...m.invites, ...todo.map((id) => e.id + ':' + id)] },
-                        'Invitations added to matching brand alerts in this preview.',
-                      )
-                    }
-                  >
-                    {!todo.length && ids.length ? 'Invited' : 'Invite brands'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
+              )
+            })}
         </>
       )}
       {tab === 'Alerts' && !host && (
