@@ -1,0 +1,91 @@
+import React,{useState,useEffect,useRef,lazy,Suspense} from 'react'
+import {useLocation,useNavigate,Link} from 'react-router-dom'
+import {useAuth} from '@/contexts/AuthContext'
+import {ArrowRight,ArrowUpRight,ChevronDown,ChevronLeft,ChevronRight,MapPin,Menu,X,Ticket,Search,Play,Pause,Heart,Compass,Sparkles,CalendarDays,BookOpen} from 'lucide-react'
+import {names,places,slug,samples,localDate,money} from './data'
+import {Guide,GuideChat} from './Guide'
+import './world.css'
+const RemoteInbox=lazy(()=>import('./RemoteInbox'))
+const Market=lazy(()=>import('./Market')),Connect=lazy(()=>import('./Connect')),Book=lazy(()=>import('./Book')),Create=lazy(()=>import('./Create')),Spaces=lazy(()=>import('./Places')),Engine=lazy(()=>import('./Engine'))
+export const roles=[['guest','Find tickets','discover'],['host','Create & host','host'],['owner','List a space','list'],['brand','Sponsor events','brands'],['agency','Manage clients','agency'],['door','Check in guests','door']]
+const pages=[['Find events','discover'],['My tickets','tickets'],['Venues & experiences','venues'],['Plan an event','create'],['Host dashboard','host'],['Sponsor inbox','offers'],['Messages','inbox'],['Event room','room'],['After the event','after'],['Alerts','preferences'],['Guide & reports','guide'],['Ticket service','engine'],['Server inbox','messages']]
+const initialCity=()=>places.find(p=>p[3]===Intl.DateTimeFormat().resolvedOptions().timeZone)?.[0]||'London'
+function get(key:string){try{const cached=JSON.parse(localStorage.getItem(key)||'null');if(cached?.epoch)return cached}catch{}return {epoch:Date.now(),role:'guest',city:initialCity(),events:[],tickets:[],saved:[],requests:[],spaces:[]}}
+export default function World(){const {user,session,loading}=useAuth()
+ const scope='ibloov.world.3.'+(user?.id||'visitor')
+ return loading?<div className="ew-loader">Opening iBloov…</div>:<Shell key={scope} scope={scope} session={session}/>}
+function Shell({scope,session}:any){
+ const [store,set]=useState<any>(()=>get(scope)),[error,err]=useState(false),[menu,open]=useState(false),[help,ask]=useState(false)
+ const update=(patch:any)=>set((s:any)=>({...s,...patch}))
+ useEffect(()=>{try{localStorage.setItem(scope,JSON.stringify(store));err(false)}catch{err(true)}},[scope,store])
+ useEffect(()=>{const reload=(e:StorageEvent)=>{if(e.key===scope)set(get(scope))};window.addEventListener('storage',reload);return()=>window.removeEventListener('storage',reload)},[scope])
+ const {pathname,search}=useLocation(),nav=useNavigate()
+ const page=pathname.startsWith('/world/')?(pathname.split('/')[2]||'home'):'home',q=new URLSearchParams(search)
+ const city=store.city,role=store.role,all=[...store.events,...samples(store.epoch)],events=all.filter(e=>!e.private&&!e.cancelled)
+ const event=all.find(e=>e.id===(q.get('id')||store.selected))||events.find(e=>e.city===city)||events[0]
+ const go=(path:string)=>{open(false);ask(false);nav(path)}
+ const setRole=(role:string)=>update({role})
+ const setCity=(city:string)=>update({city,selected:events.find(e=>e.city===city)?.id})
+ const selectEvent=(id:string,path='event')=>{const e=all.find(e=>e.id===id);if(!e)return;update({city:e.city,selected:id});go('/world/'+path+'?id='+encodeURIComponent(id))}
+ const ctx={store,event,all,events,city,setCity,role,setRole,page,go,update,key:scope,selectEvent,session,q}
+ useEffect(()=>{window.scrollTo(0,0);open(false);ask(false);document.title=(page==='home'?'Find your people':pages.find(p=>p[1]===page)?.[0]||page[0]?.toUpperCase()+page.slice(1))+' | iBloov Events'},[pathname,search])
+ useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){open(false);ask(false)}};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close)},[])
+ const render=()=>{
+ if(page==='home'||page==='discover')return <Discover ctx={ctx}/>
+ if(['event','tickets','door'].includes(page))return <Book ctx={ctx}/>
+ if(['create','host'].includes(page))return <Create ctx={ctx}/>
+ if(['list','venues'].includes(page))return <Spaces ctx={ctx}/>
+ if(['inbox','room','preferences','after'].includes(page))return <Connect ctx={ctx}/>
+ if(['agency','brands','offers'].includes(page))return <Market ctx={ctx}/>
+ if(page==='messages')return <RemoteInbox ctx={ctx}/>
+ if(page==='engine')return <Engine ctx={ctx}/>
+ return <Guide ctx={ctx}/>
+ }
+ return <div className="ew"><a className="ew-skip" href="#content">Skip to main content</a>
+ <header className="ew-head"><div className="ew-shell ew-row">
+ <Link to="/" className="ew-logo"><img src="/world/logo.png" alt="iBloov"/><b>Events</b></Link>
+ <nav className="ew-desktop">{[['Discover','discover'],['Venues','venues'],['Host','host'],['Sponsor','brands']].map(([name,p])=><button key={p} aria-current={page===p?'page':undefined} onClick={()=>{if(p==='host'||p==='brands')setRole(p==='host'?'host':'brand');go('/world/'+p)}}>{name}</button>)}</nav>
+ <button className="ew-help" onClick={()=>{open(false);ask(!help)}} aria-expanded={help}><Sparkles size={18}/>Ask Kia</button>
+ <button aria-label="My tickets" className="ew-ticket" onClick={()=>go('/world/tickets')}><Ticket size={19}/><span>My tickets</span></button>
+ <button className="ew-menu" aria-label={menu?'Close menu':'Open menu'} aria-expanded={menu} onClick={()=>{ask(false);open(!menu)}}>{menu?<X/>:<Menu/>}</button></div></header>
+ {menu&&<div className="ew-shade" onClick={()=>open(false)}><section className="ew-pop" onClick={e=>e.stopPropagation()}><div className="ew-row"><b>Choose your path</b><button aria-label="Close navigation" onClick={()=>open(false)}><X/></button></div>
+ <div className="ew-path">{roles.map(([key,label,p])=><button key={p} aria-pressed={role===key} onClick={()=>{setRole(key);go('/world/'+p)}}>{label} ↗</button>)}</div>
+ <div className="ew-path">{pages.map(([name,p])=><button key={p} onClick={()=>go('/world/'+p)}>{name}</button>)}</div>
+ <div className="ew-row"><Link to={session?'/profile?tab=readme':'/signin'}>{session?'Profile & Read Me':'Sign in'}</Link><Link to="/events">Original listings ↗</Link></div></section></div>}
+ {help&&<GuideChat ctx={ctx} close={()=>ask(false)}/>}
+ {error&&<p role="alert">Storage is full. Recent changes may be lost when you leave.</p>}
+ <main id="content">{page!=='home'&&<div className="ew-strip"><div className="ew-shell ew-row"><button onClick={()=>go('/world/guide')}><BookOpen size={15}/>{['engine','messages'].includes(page)?'Service guide':'Preview · Guide'}</button>
+ {['room','inbox','after','door','offers'].includes(page)&&<select aria-label="Current event" value={event.id} onChange={e=>selectEvent(e.target.value,page)}>{all.map(e=><option key={e.id} value={e.id}>{e.title}</option>)}</select>}
+ {!['engine','messages'].includes(page)&&<select aria-label="Preview role" value={role} onChange={e=>setRole(e.target.value)}>{roles.map(([k])=><option key={k} value={k}>{({guest:'Guest',host:'Host',owner:'Venue owner',brand:'Brand',agency:'Agency',door:'Door staff'})[k]}</option>)}</select>}</div></div>}
+ <Suspense fallback={<div className="ew-loader">Opening…</div>}><div key={pathname+search} className="ew-enter">{render()}</div></Suspense></main>
+ <footer className="ew-foot"><div className="ew-shell"><div className="ew-row"><Link to="/" className="ew-logo"><img src="/world/logo.png" alt="iBloov"/><b>Events</b></Link><Link to="/world/guide">Read Me & phase reports ↗</Link></div><div className="ew-footlinks">{roles.map(([r,n,p])=><button key={r} onClick={()=>{setRole(r);go('/world/'+p)}}>{n}</button>)}<Link to="/dashboard">Original dashboard</Link><Link to="/events">Original events</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></div><small>{['engine','messages'].includes(page)?'Connected services · Access depends on your verified account. Check provider mode before use.':'Browser preview · Sample events and local changes. External delivery and charges are off.'}</small></div></footer>
+ </div>
+}
+export function City({ctx}:any){return <label className="ew-city"><MapPin size={17}/>{ctx.city}<ChevronDown size={17}/><select aria-label="Choose city" value={ctx.city} onChange={e=>ctx.setCity(e.target.value)}>{names.map(n=><option key={n}>{n}</option>)}</select></label>}
+function Discover({ctx}:any){
+ const {events,store,city,page,update,go,selectEvent}=ctx
+ const [term,search]=useState(''),[cat,filter]=useState('All'),[away,toggle]=useState(false),[paused,pause]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const hero=useRef<HTMLElement>(null),vid=useRef<HTMLVideoElement>(null)
+ const [_,film,,,area]=slug(city)
+ useEffect(()=>{const el=vid.current,box=hero.current;if(!el||!box)return;const run=()=>{const rect=box.getBoundingClientRect()
+ if(paused||document.hidden||rect.bottom<=0)el.pause();else{if(el.paused)void el.play().catch(()=>{});el.style.transform='translateY('+Math.max(0,-rect.top*.12)+'px) scale(1.025)'}}
+ run();document.addEventListener('scroll',run,{passive:true});document.addEventListener('visibilitychange',run);return()=>{document.removeEventListener('scroll',run);document.removeEventListener('visibilitychange',run)}
+ },[paused,film])
+ const rows=events.filter((e:any)=>Date.parse(e.date)>Date.now()&&(away||e.city===city)&&(cat==='All'||cat===e.category||cat==='Free'&&!e.price||cat==='Saved'&&store.saved.includes(e.id))&&[e.city,e.title,e.venue,e.category].join(' ').toLowerCase().includes(term.trim().toLowerCase())).sort((a:any,b:any)=>Date.parse(a.date)-Date.parse(b.date))
+ const [fav,save]=[store.saved,(id:string)=>update({saved:store.saved.includes(id)?store.saved.filter((f:string)=>f!==id):[...store.saved,id]})]
+ return <>{page==='home'&&<section className="ew-hero" ref={hero}>
+ <video className="ew-film" key={film} ref={vid} muted playsInline loop preload="metadata" poster={'/world/'+film+'.jpg'} src={'/world/'+film+'.mp4'}/>
+ <div className="ew-shell ew-copy"><div className="ew-row"><City ctx={ctx}/><small>City preview</small></div>
+ <h1>Find your<br/><em>people<span>.</span></em></h1><p>From a first hello to a full house.</p><div className="ew-ctas">
+ <a className="ew-primary gold" href="#lineup">Explore events <ArrowRight size={19}/></a>
+ <button onClick={()=>{ctx.setRole('host');go('/world/create')}}>Host an event <ArrowUpRight size={18}/></button></div></div>
+ <div className="ew-shell ew-reel"><button aria-label={paused?'Play city film':'Pause city film'} onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}</button><span>{String(names.indexOf(city)+1).padStart(2,'0')} &nbsp; / &nbsp; 07</span><i/>{area} <button aria-label="Previous city" onClick={()=>ctx.setCity(names[(names.indexOf(city)+6)%7])}><ChevronLeft/></button><button aria-label="Next city" onClick={()=>ctx.setCity(names[(names.indexOf(city)+1)%7])}><ChevronRight/></button></div>
+ </section>}
+ <section className="ew-shell ew-pad" id="lineup"><div className="ew-row wrap"><div><p className="ew-kicker"><Compass size={16}/> Local picks · Preview</p><h2>{away?'Around the world':city+' picks'}</h2></div><div className="ew-row"><City ctx={ctx}/><button className="ew-line" aria-pressed={away} onClick={()=>toggle(!away)}>{away?'Local only':'All cities'}</button></div></div>
+ <div className="ew-row wrap ew-filters"><label className="ew-search"><Search size={18}/><input aria-label="Search events" placeholder="Search events or venues" value={term} onChange={e=>search(e.target.value)}/></label>
+ <div className="ew-chips">{['All','Free','Music','Food','Sport','Arts','Social','Saved'].map(c=><button key={c} aria-pressed={cat===c} onClick={()=>{filter(c);if(c==='Saved')toggle(true)}}>{c}</button>)}</div></div>
+ <div className="ew-grid">{rows.map((e:any)=><article key={e.id} className="ew-card"><button onClick={()=>selectEvent(e.id)}><div className="ew-photo"><img src={'/world/'+e.film+'.jpg'} alt="" loading="lazy"/><b>{e.interest?'Test Run':e.category}</b></div><span>{localDate(e,true)}</span><h3>{e.title}</h3><p>{e.venue} · {e.city}</p><strong>{e.interest?'Register interest':money(e.price,e.currency)}</strong></button><button aria-label={(fav.includes(e.id)?'Unsave ':'Save ')+e.title} className="ew-like" onClick={()=>save(e.id)}><Heart size={18} fill={fav.includes(e.id)?'#1145d4':'none'}/></button></article>)}</div>
+ {!rows.length&&<div className="ew-panel"><h3>{cat==='Saved'?'Save a favourite with the heart.':'No matches here yet.'}</h3><button className="ew-primary" onClick={()=>{search('');filter('All');toggle(true)}}>Explore all cities</button></div>}</section>
+ <section className="ew-banner"><div className="ew-shell ew-pad"><p className="ew-kicker">Make it yours</p><h2>Bring the room together.</h2>
+ {roles.slice(1,5).map(([r,n,p],i)=><button key={r} onClick={()=>{ctx.setRole(r);go('/world/'+p)}}><span>0{i+1}</span>{n}<ArrowUpRight/></button>)}</div></section></>
+}

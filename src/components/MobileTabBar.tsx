@@ -38,7 +38,7 @@ const MobileTabBar = () => {
       ];
 
   // Hide on auth pages
-  if (pathname.startsWith("/signin") || pathname.startsWith("/signup") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
+  if (pathname === "/" || pathname.startsWith("/world/") || pathname.startsWith("/signin") || pathname.startsWith("/signup") || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password")) {
     return null;
   }
 

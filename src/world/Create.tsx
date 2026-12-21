@@ -1,0 +1,64 @@
+import {useState} from 'react'
+import {ArrowRight,ArrowUpRight,CalendarCheck,CircleCheck} from 'lucide-react'
+import {slug,uid,names,atLocation,money,localDate} from './data'
+import {getSpaces} from './Places'
+const steps=['The idea','Place & price','Review']
+const links=[['Before','Booking requests','venues'],['Before','Sponsor offers','offers'],['Before','Guest updates','inbox'],['During','Door check-in','door'],['During','Event room','room'],['After','Reviews & next event','after']]
+export default function Create({ctx}:any){
+ const {event:e,all,store,go,city,update,selectEvent}=ctx
+ const spaces=getSpaces(store)
+ const selected=spaces.find(s=>s.id===ctx.q.get('space'))
+ const [step,next]=useState(0),[warning,warn]=useState('')
+ const [d,set]=useState<any>(()=>({...(store.draft||{city:selected?.city||city,title:'',category:'Music',age:'adult',date:'',capacity:Math.min(selected?.capacity||100,Number(ctx.q.get('size'))||50),space:selected?.id||'',venue:'',price:0,budget:0,hours:3,description:'',offers:false,mode:'Event',repeat:1}),
+ ...(selected?{city:selected.city,space:selected.id,venue:'',...(store.draft&&selected.city!==store.draft.city?{budget:0,price:0,date:''}:{})}:{}),
+ ...(Number(ctx.q.get('size'))>0?{capacity:Math.min(1000000,Number(ctx.q.get('size')))}:{})
+ }))
+ const edit=(patch:any)=>{set({...d,...patch});warn('')}
+ const space=spaces.find(s=>s.id===d.space),[,film,currency,zone]=slug(d.city)
+ const cost=space?space.price*(space.unit==='guest'?+d.capacity:space.unit==='hour'?+d.hours:1):0
+ const eligible=spaces.filter(s=>!s.paused&&s.city===d.city&&s.capacity>=d.capacity&&(!d.date||(!s.blocked.includes(d.date.slice(0,10))&&s.week.includes(new Date(d.date.slice(0,10)+'T12:00Z').getUTCDay()))))
+ if(ctx.page==='host'){
+ const mine=all.filter((o:any)=>!o.sample),tickets=store.tickets.filter((t:any)=>t.eventId===e.id&&['valid','used'].includes(t.status))
+ const phase=store.plan||{},progress=phase[e.id]||{}
+ const jobs=['Confirm venue and accessible entry','Assign door staff and brief the team','Check pricing and registration limits','Send arrival instructions','Reconcile scans and incidents','Thank guests and review feedback']
+ return <div className="ew-shell ew-pad ew-stack"><p className="ew-kicker">Host · Preview workspace</p>
+ <div className="ew-row wrap"><h2>Run the show.</h2><button className="ew-primary" onClick={()=>{ctx.setRole('host');go('/world/create')}}>{store.draft?'Resume draft':'Create event'} <ArrowRight size={18}/></button></div>
+ <div className="ew-duo"><div className="ew-panel ew-stack"><div className="ew-kicker">Selected event</div><select aria-label="Choose host event" value={e.id} onChange={ev=>selectEvent(ev.target.value,'host')}>{all.map((s:any)=><option key={s.id} value={s.id}>{s.title} · {localDate(s)}</option>)}</select>
+ <h3>{e.title}</h3><p>{e.city} · {localDate(e,true)}</p><strong>{e.cancelled?'Cancelled':e.interest?'Test Run · Interest only':tickets.length+' passes · '+tickets.filter((t:any)=>t.status==='used').length+' checked in'}</strong>
+ {links.map(([when,label,p])=><button className="ew-task" key={p} onClick={()=>{ctx.setRole(p==='door'?'door':'host');p==='venues'?go('/world/venues?requests=1&id='+encodeURIComponent(e.id)):selectEvent(e.id,p)}}><small>{when}</small>{label}<ArrowUpRight size={17}/></button>)}</div>
+ <div className="ew-stack"><div className="ew-panel ew-stack"><p className="ew-kicker"><CalendarCheck size={17}/> Your checklist</p><h3>{jobs.filter(j=>progress[j]).length} of {jobs.length} complete</h3>
+ {jobs.map(j=><label key={j} className="ew-row"><input type="checkbox" checked={!!progress[j]} onChange={()=>update({plan:{...phase,[e.id]:{...progress,[j]:!progress[j]}}})}/>{j}</label>)}
+ <button className="ew-line" onClick={()=>selectEvent(e.id)}>Guest view</button>
+ {!e.sample&&!e.cancelled&&<details><summary>Manage this preview</summary>{e.interest&&<button className="ew-line" onClick={()=>update({events:mine.map((x:any)=>x.id===e.id?{...x,interest:false,testRun:false}:x)})}>Open preview registration</button>}
+ <button className="ew-line" onClick={()=>{if(confirm('Cancel this preview and void its practice passes?'))update({events:mine.map((x:any)=>x.id===e.id?{...x,cancelled:true}:x),tickets:store.tickets.map((t:any)=>t.eventId===e.id?{...t,status:'cancelled'}:t)})}}>Cancel preview</button></details>}</div>
+ <div className="ew-panel ew-stack"><h3>More planning tools</h3><button className="ew-text" onClick={()=>go('/bloov-service')}>Find a vendor ↗</button><button className="ew-text" onClick={()=>go('/event-planner')}>Open original planner ↗</button><button className="ew-text" onClick={()=>go('/dashboard')}>Account dashboard ↗</button></div></div></div></div>
+ }
+ const start=()=>{
+ try{
+ const dates=Array.from({length:Number(d.repeat)},(_,i)=>{let date=new Date(d.date+'Z');date.setUTCDate(date.getUTCDate()+i*7);return atLocation(date.toISOString().slice(0,16),zone)})
+ if(Date.parse(dates[0])<Date.now())throw Error('Choose a future date and time.')
+ if(!d.title.trim()||!d.space&&!d.venue.trim())throw Error('Add a name and a meeting place.')
+ if(d.space&&(!space||dates.some(t=>{const day=new Date(t).toLocaleDateString('sv-SE',{timeZone:zone});return space.blocked.includes(day)||!space.week.includes(new Date(day+'T12:00Z').getUTCDay())})||!eligible.some(x=>x.id===d.space)))throw Error('The space cannot accommodate every date and guest. Change the place or the dates.')
+ const series=uid(),items=dates.map(date=>({...d,capacity:Number(d.capacity),price:Number(d.price),venue:space?.title||d.venue,date,id:uid(),series,film,zone,currency,interest:d.mode==='Test Run',testRun:d.mode==='Test Run',offers:d.age==='adult'&&d.offers}))
+ update({draft:null,city:d.city,role:'host',selected:items[0].id,events:[...items,...store.events]})
+ go('/world/host?id='+items[0].id)
+ }catch(e:any){warn(e.message)}
+ }
+ return <div className="ew-shell ew-pad ew-stack"><p className="ew-kicker">Event studio · Step {step+1} / 3</p><h2>{steps[step]}</h2>
+ <div className="ew-duo"><form className="ew-form ew-panel" onSubmit={ev=>{ev.preventDefault();if(step===0){try{if(!d.title.trim()||Date.parse(atLocation(d.date,zone))<=Date.now())throw Error('Enter an event name and a future time.')}catch(er:any){warn(er.message);return}}if(step===1&&d.space&&!eligible.some(s=>s.id===d.space)){warn('Pick another space for this date or group size.');return}if(step<2){next(step+1);warn('');window.scrollTo(0,0)}else start()}}>
+ {step===0?<><label>Event name<input required maxLength={88} placeholder="Name your gathering" value={d.title} onChange={e=>edit({title:e.target.value})}/></label>
+ <div className="ew-pair"><label>City<select value={d.city} onChange={e=>edit({city:e.target.value,space:'',price:0,budget:0,venue:''})}>{names.map(n=><option key={n}>{n}</option>)}</select></label><label>Category<select value={d.category} onChange={e=>edit({category:e.target.value})}>{['Music','Arts','Food','Social','Sport','Business','Other'].map(c=><option key={c}>{c}</option>)}</select></label></div>
+ <label>Local start · {zone}<input required type="datetime-local" value={d.date} onChange={e=>edit({date:e.target.value})}/></label>
+ <div className="ew-pair"><label>Audience<select value={d.age} onChange={e=>edit({age:e.target.value,offers:false})}><option value="adult">Adults 18+</option><option value="family">All ages</option></select></label>
+ <label>Series<select value={d.repeat} onChange={e=>edit({repeat:+e.target.value})}><option value={1}>Once</option><option value={2}>Two weeks</option><option value={4}>Four weeks</option></select></label></div>
+ <label>What should guests expect?<textarea value={d.description} maxLength={800} onChange={e=>edit({description:e.target.value})}/></label></>:step===1?<>{d.space&&!eligible.some(s=>s.id===d.space)&&<p role="alert">That space is unavailable. Choose another or enter your own meeting place.</p>}<div className="ew-pair"><label>Guests<input required type="number" min="1" max="1000000" value={d.capacity} onChange={e=>edit({capacity:e.target.value,space:''})}/></label><label>Budget · {currency}<input type="number" min="0" value={d.budget} onChange={e=>edit({budget:e.target.value})}/></label></div>
+ <label>Matching spaces<select value={d.space} onChange={e=>edit({space:e.target.value})}><option value="">My own venue</option>{d.space&&!eligible.some(s=>s.id===d.space)&&<option disabled value={d.space}>Unavailable</option>}{eligible.map(s=><option key={s.id} value={s.id}>{s.title} · {money(s.price,currency)} / {s.unit}</option>)}</select></label>
+ {!space&&<label>Meeting place<input required maxLength={120} value={d.venue} onChange={e=>edit({venue:e.target.value})}/></label>}
+ {space?.unit==='hour'&&<label>Hours<input type="number" required min={1} max={24} value={d.hours} onChange={e=>edit({hours:e.target.value})}/></label>}
+ <label>Registration<select value={d.mode} onChange={e=>edit({mode:e.target.value})}><option>Event</option><option>Test Run</option></select></label>
+ <label>Ticket price · {currency} (0 for free)<input required type="number" min="0" max="100000000" value={d.price} onChange={e=>edit({price:e.target.value})}/></label>
+ {d.age==='adult'?<label><input type="checkbox" checked={d.offers} onChange={e=>edit({offers:e.target.checked})}/> Receive sponsor offers for review</label>:<small>All ages · Announcements only. Brand matching off.</small>}</>:<><h3>Ready for a rehearsal?</h3><p>{d.mode} · {d.repeat} session(s) · {money(+d.price,currency)} per guest</p><p>{d.offers?'Hosts decide which offers appear.':'Sponsor offers off.'}</p><p>This creates a local event. Request a quote separately to confirm the space.</p></>}
+ {warning&&<p role="alert">{warning}</p>}<div className="ew-row">{step>0&&<button type="button" className="ew-line" onClick={()=>next(step-1)}>Back</button>}<button className="ew-primary">{step===2?'Create preview':'Continue'}<ArrowRight size={16}/></button></div>
+ <button className="ew-text" type="button" onClick={()=>{update({draft:d});go('/world/host')}}>Save draft and exit</button></form>
+ <aside className="ew-stack"><div className="ew-photo"><img src={'/world/'+film+'.jpg'} alt=""/></div><h3>{d.title||'Your event'} · {d.city}</h3><p>{d.date?.replace('T',' · ')} · {d.capacity} guests</p>{space&&<><b>{space.title} · {money(cost,currency)} per session</b><p>{d.budget>0?money(d.budget-cost,currency)+' left in this session’s budget':'Venue estimate only. Confirm dates with the owner.'}</p></>}<button className="ew-line" onClick={()=>{update({draft:d,city:d.city});go('/world/venues?draft=1')}}>Save and browse spaces</button><button className="ew-text" onClick={()=>go('/create-event')}>Original event editor · private invites and tiers ↗</button></aside></div></div>
+}
