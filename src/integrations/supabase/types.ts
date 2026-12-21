@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -25,6 +25,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -57,6 +58,7 @@ export type Database = {
           is_default: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_number: string
@@ -93,6 +95,7 @@ export type Database = {
           updated_at: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -162,6 +165,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           budget_max?: number
           budget_min?: number
@@ -222,6 +226,7 @@ export type Database = {
           title: string
           trend_score: number
         }
+        ComputedFields: never
         Insert: {
           audience_type?: string | null
           city?: string | null
@@ -266,6 +271,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -304,10 +310,11 @@ export type Database = {
           included_vendor_categories: string[]
           is_published: boolean
           slug: string
-          timeline_json: Json
+          timeline_json: NonNullable<Json>
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_price?: number
           category?: string
@@ -321,7 +328,7 @@ export type Database = {
           included_vendor_categories?: string[]
           is_published?: boolean
           slug: string
-          timeline_json?: Json
+          timeline_json?: NonNullable<Json>
           title: string
           updated_at?: string
         }
@@ -338,7 +345,7 @@ export type Database = {
           included_vendor_categories?: string[]
           is_published?: boolean
           slug?: string
-          timeline_json?: Json
+          timeline_json?: NonNullable<Json>
           title?: string
           updated_at?: string
         }
@@ -358,6 +365,7 @@ export type Database = {
           updated_at: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           category_slug?: string | null
           created_at?: string
@@ -432,6 +440,7 @@ export type Database = {
           video_url: string | null
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -503,6 +512,7 @@ export type Database = {
           name: string
           role: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -539,6 +549,7 @@ export type Database = {
           user_id: string
           withdrawal_pin: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -573,6 +584,7 @@ export type Database = {
           used_count: number
           value: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -613,6 +625,7 @@ export type Database = {
           start_date: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number
           created_at?: string
@@ -659,6 +672,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -695,7 +709,7 @@ export type Database = {
           country: string | null
           created_at: string
           currency: string
-          demographics: Json
+          demographics: NonNullable<Json>
           description: string | null
           event_id: string | null
           event_type: string | null
@@ -707,6 +721,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asking_amount?: number
           audience_size?: number
@@ -714,7 +729,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           currency?: string
-          demographics?: Json
+          demographics?: NonNullable<Json>
           description?: string | null
           event_id?: string | null
           event_type?: string | null
@@ -733,7 +748,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           currency?: string
-          demographics?: Json
+          demographics?: NonNullable<Json>
           description?: string | null
           event_id?: string | null
           event_type?: string | null
@@ -762,6 +777,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           brand_id: string
@@ -810,6 +826,7 @@ export type Database = {
           total_amount: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           buyer_email: string
           buyer_name?: string | null
@@ -872,6 +889,7 @@ export type Database = {
           quantity: number
           test_fee_percent: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -910,6 +928,7 @@ export type Database = {
           status: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date: string
@@ -944,6 +963,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -992,6 +1012,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           base_price?: number
@@ -1065,6 +1086,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bank_account_id: string
@@ -1128,12 +1150,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1157,11 +1179,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1182,11 +1204,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1207,11 +1229,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1224,11 +1246,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
