@@ -29,6 +29,12 @@ import type { KiaContext, PreviewStore, PreviewEvent } from './KiaContext'
 import './world.css'
 import { Orbit, GuideChat, Panel, EngineerGuide } from './Kia'
 import './growth.css'
+import './aura.css'
+import Tours, { TourButton } from './Tours'
+import { guideByPage } from './TourData'
+const PrivateEvents = lazy(() => import('./PrivateEvents'))
+const AuraLink = lazy(() => import('./AuraLink'))
+
 const SponsorHub = lazy(() => import('./SponsorHub'))
 const Creator = lazy(() => import('./Creator'))
 const Promote = lazy(() => import('./Promote'))
@@ -58,6 +64,9 @@ const roles = [
 const pages = [
   ['Find events', 'discover'],
   ['My tickets', 'tickets'],
+  ['AuraLink & RSVPs', 'aura'],
+  ['Private events', 'private'],
+  ['Welcome videos', 'tours'],
   ['Venues & experiences', 'venues'],
   ['Plan an event', 'create'],
   ['Host dashboard', 'host'],
@@ -144,12 +153,17 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
     setKiaTab(t)
     ask(true)
   }
-  const { pathname, search } = useLocation(),
+  const { pathname, search, hash } = useLocation(),
     nav = useNavigate()
   const page = pathname.startsWith('/world/') ? pathname.split('/')[2] || 'home' : 'home',
     q = new URLSearchParams(search)
   const city = store.city,
-    role = workspaces[page] || (page === 'event' && q.has('ref') ? 'guest' : store.role),
+    role =
+      page === 'private'
+        ? hash || q.get('view') === 'invited'
+          ? 'guest'
+          : 'host'
+        : workspaces[page] || (page === 'event' && q.has('ref') ? 'guest' : store.role),
     all: PreviewEvent[] = [...store.events, ...samples(store.epoch)],
     events = all.filter((e) => !e.private && !e.cancelled)
   const event =
@@ -230,6 +244,9 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
   const render = () => {
     if (page === 'home' || page === 'discover')
       return <Discover ctx={{ ...ctx, obstructed: menu || help }} />
+    if (page === 'private') return <PrivateEvents ctx={ctx} />
+    if (page === 'aura') return <AuraLink ctx={ctx} />
+    if (page === 'tours') return <Tours ctx={ctx} />
     if (page === 'integrations') return <EngineerGuide ctx={ctx} />
     if (
       q.has('id') &&
@@ -297,7 +314,16 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
   }
   return (
     <div className="ew">
-      <a className="ew-skip" href="#content">
+      <a
+        className="ew-skip"
+        href="#content"
+        onClick={(ev) => {
+          if (page === 'private' && hash) {
+            ev.preventDefault()
+            document.getElementById('content')?.focus()
+          }
+        }}
+      >
         Skip to main content
       </a>
       <header className="ew-head">
@@ -408,16 +434,33 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
           </section>
         </Panel>
       )}
-      {help && <GuideChat ctx={ctx} initial={kiaTab} close={() => ask(false)} />}
+      {help && (
+        <GuideChat
+          ctx={
+            page === 'private'
+              ? {
+                  ...ctx,
+                  store: { ...store, privateEvents: undefined, privateReplies: undefined },
+                  q: new URLSearchParams(),
+                }
+              : ctx
+          }
+          initial={kiaTab}
+          close={() => ask(false)}
+        />
+      )}
       {error && <p role="alert">Storage is full. Recent changes may be lost when you leave.</p>}
-      <main id="content">
+      <main id="content" tabIndex={-1}>
         {page !== 'home' && (
           <div className="ew-strip">
             <div className="ew-shell ew-row">
               <button onClick={() => go('/world/guide')}>
                 <BookOpen size={15} />
-                {['engine', 'messages', 'partners'].includes(page) ? 'Service guide' : 'Preview · Guide'}
+                {['engine', 'messages', 'partners'].includes(page) ? 'Service guide' : 'Guide'}
               </button>
+              {page !== 'tours' && !['messages', 'engine', 'partners'].includes(page) && (
+                <TourButton small role={guideByPage[page] || role} />
+              )}
               {['room', 'inbox', 'after', 'door', 'offers'].includes(page) && (
                 <select
                   aria-label="Current event"
@@ -431,7 +474,7 @@ function Shell({ scope, session }: { scope: string; session: KiaContext['session
                   ))}
                 </select>
               )}
-              {!['engine', 'messages', 'partners'].includes(page) && (
+              {!['engine', 'messages', 'partners', 'tours'].includes(page) && (
                 <select
                   aria-label="Preview role"
                   value={role}
@@ -760,6 +803,22 @@ function Discover({ ctx }: { ctx: KiaContext }) {
               </strong>
             </button>
           ))}
+        </div>
+      </section>
+      <section className="ew-shell ew-pad">
+        <div className="ia-cta">
+          <div>
+            <p className="ew-kicker">Private events · AuraLink</p>
+            <h2>Just your people.</h2>
+          </div>
+          <div className="ew-row wrap">
+            <button className="ew-primary gold" onClick={() => go('/world/private')}>
+              Host privately <ArrowUpRight size={16} />
+            </button>
+            <button className="ew-line" onClick={() => go('/world/aura')}>
+              My AuraLink
+            </button>
+          </div>
         </div>
       </section>
       <section className="ew-banner">

@@ -1,3 +1,4 @@
+import { PublicAura } from './AuraLink'
 import type { KiaContext } from './KiaContext'
 import React, { useEffect, useState } from 'react'
 import {
@@ -1103,11 +1104,8 @@ function After({ ctx, seat, seats, room: r, save, member, person: p, host, prefs
           {adult && (
             <>
               <hr />
-              <label className="ec-check">
-                <input type="checkbox" checked={!!p.share} onChange={() => member({ share: !p.share })} />
-                Include this visit on AuraLink
-              </label>
-              <small>Preference only. AuraLink sync is off in this preview.</small>
+              <PublicAura event={ctx.event} kind="attended" />
+              <small>Save this visit privately and choose what appears on your AuraLink.</small>
             </>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { PublicAura } from './AuraLink'
 import { claimTransfer, newCode, visitPass } from './PassHelpers'
 import type { PassRecord, PlanningContext } from './PlanningTypes'
 import { useEffect, useRef, useState } from 'react'
@@ -40,6 +41,10 @@ function Pass({ ctx, t }: { ctx: PlanningContext; t: PassRecord }) {
           {show ? 'Close pass' : 'View pass'}
         </button>
       </div>
+      {accessible &&
+        !t.pending &&
+        store.tickets.find((o) => o.eventId === e.id && !o.pending && ['used', 'valid'].includes(o.status))
+          ?.id === t.id && <PublicAura event={e} kind={after ? 'attended' : 'going'} />}
       {show && (
         <>
           {accessible && t.status === 'valid' && (
@@ -285,6 +290,10 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
             Account tickets ↗
           </button>
         </div>
+        <div className="ia-host-rail">
+          <button onClick={() => go('/world/aura')}>Events on AuraLink ↗</button>
+          <button onClick={() => go('/world/private?view=invited')}>My invitations ↗</button>
+        </div>
         {!store.tickets.length ? (
           <div className="ew-panel ew-stack">
             <h3>Your first night out starts here.</h3>
@@ -410,7 +419,7 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
               go('/world/tickets')
             }}
           >
-            <h3>{e.price ? 'Choose your tickets' : 'Reserve a place'}</h3>
+            <h3>{e.price ? 'Choose your tickets' : 'RSVP for free'}</h3>
             <label>
               Display name
               <input
@@ -450,7 +459,8 @@ export default function Book({ ctx }: { ctx: PlanningContext }) {
                   money((Math.round(price * scale) * count) / scale, e.currency)}
             </strong>
             <button className="ew-primary" disabled={!name.trim()}>
-              Get {count} preview {count === 1 ? 'pass' : 'passes'} <ArrowRight size={18} />
+              {e.price ? 'Get' : 'RSVP · Get'} {count} preview {count === 1 ? 'pass' : 'passes'}{' '}
+              <ArrowRight size={18} />
             </button>
           </form>
         )}

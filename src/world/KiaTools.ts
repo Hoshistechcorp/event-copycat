@@ -15,7 +15,7 @@ export type Reply = {
   ai?: boolean
 }
 export const publicRoute =
-  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations|sponsors|sponsor-studio|verification|promote|performance)$/
+  /^\/world\/(discover|event|tickets|guide|engine|create|host|list|venues|brands|agency|offers|messages|inbox|door|after|room|preferences|partners|integrations|sponsors|sponsor-studio|verification|promote|performance|aura|private|tours)$/
 const routes: Record<string, string> = {
   sponsors: 'host',
   'sponsor-studio': 'brand',
@@ -104,6 +104,20 @@ export function localReply(ctx: KiaContext, question: string): Reply {
     draft,
     city,
   })
+  if (/\b(welcome video|tour|walkthrough|watch guide|video guide)\b/.test(q))
+    return make('Choose your role and watch a short welcome with captions.', [
+      action('Welcome videos', 'tours'),
+    ])
+  if (/\b(private (event|party|dinner|gathering)|invite[- ]only|guest invite|invitation link)\b/.test(q))
+    return make(
+      'Set a guest limit and make a separate invite link for each person. Only the host sees the list. Test replies in this browser.',
+      [action('Host privately', 'private', 'host'), action('My AuraLink', 'aura')],
+    )
+  if (/\b(aura ?link|rsvp|rsvps|my invitations)\b/.test(q))
+    return make(
+      'Open your tickets to save a confirmed RSVP on AuraLink. Private gatherings stay off your visitor page.',
+      [action('Events and RSVPs', 'aura'), action('My tickets', 'tickets')],
+    )
   const topic = (n: number) => {
     const [role, title, answer, p] = topics[n]
     return make(answer, [action(title, p, role)])

@@ -40,7 +40,7 @@ export const reports = [
     'US 102–105',
     'Check in a practice guest. Go to Afterwards to leave feedback and choose whether to join the Circle.',
     'Ratings, repeat-event voting and optional history choices. Rooms wind down after seven days and archive at thirty.',
-    'Picture Share, AuraLink write-back, VibesGigs staffing, TribeMint attribution and Flex-it transfers need service connections.',
+    'AuraLink and TribeMint work as browser previews. Shared accounts, Picture Share, VibesGigs and payouts need connected services.',
     'Measure first-time guests who return within 30 days. Compare only completed follow-up windows.',
     'after',
   ],

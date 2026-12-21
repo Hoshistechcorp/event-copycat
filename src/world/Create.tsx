@@ -1,3 +1,4 @@
+import { PublicAura } from './AuraLink'
 import { useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarCheck, Sparkles } from 'lucide-react'
 import { uid, atLocation, money, localDate } from './data'
@@ -169,6 +170,9 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
           </button>
         </div>
         <div className="ig-actions">
+          <button className="ew-line" onClick={() => go('/world/private')}>
+            Host privately <ArrowUpRight size={16} />
+          </button>
           <CreatorBadge store={store} go={go} />
           <button className="ew-line" onClick={() => selectEvent(e.id, 'sponsors')}>
             Find sponsors <ArrowUpRight size={17} />
@@ -192,6 +196,7 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
               ))}
             </select>
             <h3>{e.title}</h3>
+            <PublicAura event={e} kind="hosting" />
             <p>
               {e.city} · {localDate(e, true)}
             </p>
@@ -359,6 +364,14 @@ export default function Create({ ctx }: { ctx: PlanningContext }) {
   }
   return (
     <div className="ew-shell ew-pad ew-stack">
+      {step === 0 && (
+        <div className="ia-host-rail">
+          <strong>Public event</strong>
+          <button type="button" onClick={() => go('/world/private?new=1')}>
+            Prefer invite only? Host privately <ArrowUpRight size={16} />
+          </button>
+        </div>
+      )}
       <p className="ew-kicker">Event studio · Step {step + 1} / 3</p>
       <h2 tabIndex={-1} ref={heading} aria-live="polite">
         {steps[step]}

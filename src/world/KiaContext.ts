@@ -27,6 +27,7 @@ export type PreviewStore = Omit<PlanningContext['store'], 'events' | 'kiaDraft'>
   selected?: string
   saved: string[]
   market?: MarketState
+  toursSeen?: string[]
   seen?: number[]
   kiaChecks?: number[]
   kiaDraft?: (Proposal & { proposalId: string }) | null

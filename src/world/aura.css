@@ -1,0 +1,113 @@
+.ew .ia-add {
+  font-size: 14px;
+  min-height: 44px;
+  align-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+.ia-add svg {
+  flex-shrink: 0;
+}
+.ew .ia-cover {
+  background:
+    linear-gradient(90deg, #090f2af7, #141f57cf 45%, #090e2744),
+    url('/world/music.jpg') center 43% / cover;
+  border-radius: 26px;
+  padding: clamp(23px, 5vw, 68px);
+  color: #fff;
+  display: grid;
+  gap: 18px;
+}
+.ew .ia-cover h1 {
+  color: #fff;
+  font-size: clamp(42px, 6vw, 88px);
+  max-width: 540px;
+  font-weight: 780;
+  line-height: 0.95;
+  letter-spacing: -0.065em;
+}
+.ew .ia-cover .ew-kicker,
+.ew .ia-cover h1 span {
+  color: #ffcb57;
+}
+.ew .ia-cover .it-guide {
+  color: #11142e;
+  background: white;
+}
+.ew .ia-cover > p:not(.ew-kicker) {
+  max-width: 390px;
+  font-size: 18px;
+  color: white;
+}
+.ia-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.ew .ia-cards .ew-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.ia-cards .ew-panel > svg {
+  color: #2943d2;
+}
+.ia-cards button {
+  margin-top: auto;
+}
+.ew .ia-item {
+  justify-content: space-between;
+  padding: 16px 0;
+  border-top: 1px solid #dadeed;
+}
+.ia-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ew .ia-host-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 0;
+}
+.ew .ia-host-rail button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 15px;
+  color: #1c34a9;
+  min-height: 42px;
+  font-weight: 700;
+}
+.ew .ia-cta {
+  background: #17285a;
+  color: #fff;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: clamp(24px, 5vw, 56px);
+  border-radius: 24px;
+}
+.ew .ia-cta h2 {
+  color: white;
+  font-size: clamp(28px, 4vw, 54px);
+  margin-top: 12px;
+}
+.ew .ia-cta .ew-kicker {
+  color: #ffc643;
+}
+@media (max-width: 760px) {
+  .ia-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ew .ia-host-rail {
+    gap: 6px 16px;
+  }
+  .ew .ia .ew-row {
+    gap: 10px;
+  }
+}

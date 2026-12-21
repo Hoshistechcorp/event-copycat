@@ -9,6 +9,16 @@ export function Guide({ ctx }: { ctx: KiaContext }) {
         <BookOpen size={17} /> Profile / Read Me
       </p>
       <h2>Your event guide.</h2>
+      <div className="ia-cta">
+        <div>
+          <p className="ew-kicker">Eight welcome videos · English captions</p>
+          <h2>Meet your guide.</h2>
+          <p>{(ctx.store.toursSeen || []).length} of 8 watched in this browser</p>
+        </div>
+        <button className="ew-primary gold" onClick={() => ctx.go('/world/tours?role=' + ctx.role)}>
+          Watch your guide <Play size={16} />
+        </button>
+      </div>
       <div className="ew-row wrap">
         <button className="ew-primary" onClick={() => ctx.openKia('welcome')}>
           <Play size={16} />
@@ -40,6 +50,21 @@ export function Guide({ ctx }: { ctx: KiaContext }) {
               </button>
             </div>
           ))}
+      </div>
+      <div className="ew-panel ew-stack">
+        <h3>Private events &amp; AuraLink</h3>
+        <p>
+          Make an invitation, try a reply and check the guest count. Only you see private shortcuts. A
+          public event needs your permission before it shows on your profile preview.
+        </p>
+        <div className="ew-row wrap">
+          <button className="ew-line" onClick={() => ctx.go('/world/private')}>
+            Try an invitation
+          </button>
+          <button className="ew-line" onClick={() => ctx.go('/world/aura')}>
+            My AuraLink
+          </button>
+        </div>
       </div>
       <div className="ew-panel ew-stack">
         <h3>Partnerships &amp; promotion</h3>
