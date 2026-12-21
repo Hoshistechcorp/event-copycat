@@ -8,6 +8,20 @@
       "when": 1797854398543,
       "tag": "0000_sponsorship_offer_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797864234743,
+      "tag": "0001_create_payout_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797864318082,
+      "tag": "0002_payout_profiles_policy_performance",
+      "breakpoints": true
     }
   ]
 }

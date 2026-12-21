@@ -11,6 +11,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { useCurrency } from "@/contexts/CurrencyContext";
+import { Link } from "react-router-dom";
+import { usePayoutProfile } from "@/hooks/usePayoutProfile";
+import { PAYOUT_METHODS, type PayoutMethod } from "@/lib/payoutOptions";
 
 interface Withdrawal {
   id: string;
@@ -32,13 +35,14 @@ interface TicketPurchase {
 const COMMISSION_RATE = 0.05;
 
 /**
- * Estimated accounting only. Payouts are disabled in this preview: no PIN is read or
- * entered, no payout account details are loaded or shown, and no payout can be started.
+ * Estimated accounting only. Payouts cannot be started yet: no PIN is read or entered and
+ * no bank details are held. The creator's saved payout choice is shown with a link to edit it.
  */
 const DashboardWallet = () => {
   const { user } = useAuth();
   const { formatPrice, currency } = useCurrency();
   const fmt = (n: number) => formatPrice(String(n));
+  const { data: payout } = usePayoutProfile();
 
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [ticketSales, setTicketSales] = useState<TicketPurchase[]>([]);
@@ -130,6 +134,22 @@ const DashboardWallet = () => {
           <p className="mt-1 text-[11px] text-muted-foreground">Provider verification required.</p>
         </div>
       </div>
+
+      <Card className="rounded-2xl border-border">
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">Payout settings</p>
+            <p className="text-xs text-muted-foreground truncate">
+              {payout
+                ? `${payout.business_name} · ${PAYOUT_METHODS[payout.payout_method as PayoutMethod]?.label ?? payout.payout_method} · ${payout.payout_currency} · provider not connected yet`
+                : "Add your business records and choose how you want to be paid."}
+            </p>
+          </div>
+          <Button asChild variant="outline" className="rounded-xl text-sm shrink-0">
+            <Link to="/profile?tab=account#payout">{payout ? "Edit payout settings" : "Set up payouts"}</Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Balance cards - equal height */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -503,6 +503,55 @@ export type Database = {
         }
         Relationships: []
       }
+      payout_profiles: {
+        Row: {
+          business_address: string | null
+          business_name: string
+          business_type: string
+          city: string | null
+          contact_email: string
+          country: string
+          created_at: string
+          id: string
+          payout_currency: string
+          payout_method: string
+          registration_number: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_address?: string | null
+          business_name: string
+          business_type?: string
+          city?: string | null
+          contact_email: string
+          country: string
+          created_at?: string
+          id?: string
+          payout_currency: string
+          payout_method: string
+          registration_number?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_address?: string | null
+          business_name?: string
+          business_type?: string
+          city?: string | null
+          contact_email?: string
+          country?: string
+          created_at?: string
+          id?: string
+          payout_currency?: string
+          payout_method?: string
+          registration_number?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       performers: {
         Row: {
           avatar_url: string | null

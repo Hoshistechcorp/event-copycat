@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, ArrowLeft, User, Camera, Bell, Shield, LogOut, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ProfileEditSection from "@/components/profile/ProfileEditSection";
-import ProfileBankAccounts from "@/components/profile/ProfileBankAccounts";
+import ProfilePayoutSettings from "@/components/profile/ProfilePayoutSettings";
 import ProfileWithdrawalPin from "@/components/profile/ProfileWithdrawalPin";
 import ProfileSecurity from "@/components/profile/ProfileSecurity";
 import ProfileNotifications from "@/components/profile/ProfileNotifications";
@@ -283,7 +283,7 @@ const Profile = () => {
               <ProfileCurrency />
 
               {isHost && (
-                <ProfileBankAccounts />
+                <ProfilePayoutSettings />
               )}
             </>
           )}
