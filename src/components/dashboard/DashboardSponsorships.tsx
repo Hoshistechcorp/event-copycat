@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +77,7 @@ const DashboardSponsorships = () => {
               <Card key={l.id} className="rounded-2xl"><CardContent className="p-4 space-y-1">
                 <div className="font-bold">{l.title}</div>
                 <div className="text-xs text-muted-foreground">{l.event_type} • {l.audience_size} guests {l.city && `• ${l.city}`}</div>
-                <div className="text-sm font-bold text-primary">{formatPrice(String(l.asking_amount))}</div>
+                <div className="text-sm font-bold text-primary">{formatMoney(l.asking_amount, l.currency)}</div>
                 <Badge variant="secondary" className="text-[10px]">{l.status}</Badge>
               </CardContent></Card>
             ))}
@@ -98,7 +99,7 @@ const DashboardSponsorships = () => {
                 <Card key={o.id} className="rounded-2xl"><CardContent className="p-4 space-y-3">
                   <div className="flex flex-wrap justify-between gap-3 items-center">
                     <div className="min-w-0">
-                      <div className="font-bold text-sm">{formatPrice(String(o.amount))} <span className="text-xs text-muted-foreground">({o.currency})</span></div>
+                      <div className="font-bold text-sm">{formatMoney(o.amount, o.currency)}</div>
                       {listingTitle(o.listing_id) && <div className="text-xs text-foreground/80 truncate">For: {listingTitle(o.listing_id)}</div>}
                       <div className="text-xs text-muted-foreground line-clamp-1">{o.message}</div>
                       <Badge variant={o.status === "accepted" ? "default" : "secondary"} className="text-[10px] mt-1">{o.status}</Badge>

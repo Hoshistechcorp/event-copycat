@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -29,7 +30,7 @@ const Brands = () => {
               <div className="flex flex-wrap gap-1 mb-2">
                 {b.target_event_types?.slice(0, 4).map((t) => <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>)}
               </div>
-              <Badge variant="outline" className="text-[10px]">{formatPrice(String(b.budget_min))} – {formatPrice(String(b.budget_max))}</Badge>
+              <Badge variant="outline" className="text-[10px]">{formatMoney(b.budget_min, b.currency)} – {formatMoney(b.budget_max, b.currency)}</Badge>
             </button>
           ))}
         </div>

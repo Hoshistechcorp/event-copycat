@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -154,7 +154,7 @@ const CheckIn = () => {
   if (authLoading || eventLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
-  if (!user) { navigate("/signin"); return null; }
+  if (!user) return <Navigate to="/signin" replace />;
 
   return (
     <div className="min-h-screen bg-background">

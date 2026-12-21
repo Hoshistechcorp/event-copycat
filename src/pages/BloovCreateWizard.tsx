@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -61,7 +61,7 @@ const BloovCreateWizard = () => {
   if (authLoading) {
     return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
-  if (!user) { navigate("/signin"); return null; }
+  if (!user) return <Navigate to="/signin" replace />;
 
   const recommendedSlugs = eventType?.recommended ?? [];
   const recommendedVendors = vendors.filter((v) => recommendedSlugs.includes(v.vendor_categories?.slug));

@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useNavigate, useParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -31,7 +32,7 @@ const BrandProfile = () => {
         <div className="space-y-4">
           <div>
             <h3 className="font-bold mb-2 text-sm">Budget window</h3>
-            <Badge>{formatPrice(String(b.budget_min))} – {formatPrice(String(b.budget_max))}</Badge>
+            <Badge>{formatMoney(b.budget_min, b.currency)} – {formatMoney(b.budget_max, b.currency)}</Badge>
           </div>
           {b.target_event_types?.length > 0 && (
             <div>

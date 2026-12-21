@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -192,7 +193,7 @@ const Sponsorships = () => {
                   <h3 className="font-extrabold text-lg leading-tight">{l.title}</h3>
                   {l.event_type && <Badge variant="secondary" className="text-[10px]">{l.event_type}</Badge>}
                   <div className="pt-2 flex items-center justify-between">
-                    <span className="text-sm font-bold text-primary">{formatPrice(String(l.asking_amount))}</span>
+                    <span className="text-sm font-bold text-primary">{formatMoney(l.asking_amount, l.currency)}</span>
                     <ArrowRight className="h-4 w-4 text-muted-foreground" />
                   </div>
                 </div>
@@ -233,7 +234,7 @@ const Sponsorships = () => {
                 </div>
                 <div className="text-[11px] text-muted-foreground line-clamp-2 mb-2">{b.description || "Looking for events to sponsor."}</div>
                 <Badge variant="outline" className="text-[10px]">
-                  Budget {formatPrice(String(b.budget_min))} – {formatPrice(String(b.budget_max))}
+                  Budget {formatMoney(b.budget_min, b.currency)} – {formatMoney(b.budget_max, b.currency)}
                 </Badge>
               </button>
             ))}

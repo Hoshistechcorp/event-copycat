@@ -1,4 +1,4 @@
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -67,7 +67,7 @@ const EventTimeline = () => {
   if (authLoading || loading) {
     return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
-  if (!user) { navigate("/signin"); return null; }
+  if (!user) return <Navigate to="/signin" replace />;
   if (!event || event.host_id !== user.id) {
     return (
       <div className="min-h-screen bg-background">

@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/money";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import Navbar from "@/components/Navbar";
@@ -77,7 +78,7 @@ const SponsorshipListingDetail = () => {
         <div className="rounded-2xl bg-card border border-border p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="text-xs text-muted-foreground">Asking</div>
-            <div className="text-2xl font-extrabold text-primary">{formatPrice(String(listing.asking_amount))}</div>
+            <div className="text-2xl font-extrabold text-primary">{formatMoney(listing.asking_amount, listing.currency)}</div>
             <div className="text-[11px] text-muted-foreground mt-1">Payments routed via {gw.label}</div>
           </div>
           <Button className="rounded-xl font-bold" onClick={() => setOpen(true)}>
