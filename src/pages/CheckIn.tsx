@@ -1,5 +1,6 @@
+import SignInRedirect from "@/components/SignInRedirect";
 import { useEffect, useRef, useState } from "react";
-import { useParams, useNavigate, Link, Navigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -98,12 +99,20 @@ const CheckIn = () => {
     }
 
     const now = new Date().toISOString();
-    const { error: upErr } = await supabase
+    const { data: updated, error: upErr } = await supabase
       .from("ticket_purchases")
       .update({ checked_in_at: now })
-      .eq("id", tp.id);
+      .eq("id", tp.id)
+      .is("checked_in_at", null)
+      .select("id");
     if (upErr) {
       setResult({ kind: "error", message: upErr.message });
+      return;
+    }
+    if (!updated?.length) {
+      // Another device checked this ticket in a moment ago.
+      setStats((s) => ({ ...s, dupes: s.dupes + 1 }));
+      setResult({ kind: "error", message: "This ticket was just checked in on another device." });
       return;
     }
     setStats((s) => ({ ...s, scanned: s.scanned + (tp.quantity || 1) }));
@@ -151,10 +160,10 @@ const CheckIn = () => {
 
   useEffect(() => () => { stopScanner(); }, []);
 
-  if (authLoading || eventLoading) {
+  if (authLoading || (user && eventLoading)) {
     return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
-  if (!user) return <Navigate to="/signin" replace />;
+  if (!user) return <SignInRedirect />;
 
   return (
     <div className="min-h-screen bg-background">

@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,6 +31,7 @@ const RsvpDialog = ({ open, onOpenChange, eventId, eventTitle, inviteId, onRsvpe
   const submit = async () => {
     if (!user && !inviteId) {
       toast({ title: "Please sign in to RSVP", variant: "destructive" });
+      saveReturnTo();
       navigate("/signin");
       return;
     }

@@ -1,5 +1,6 @@
+import SignInRedirect from "@/components/SignInRedirect";
 import { useEffect, useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const BrandSetup = () => {
   useEffect(() => { if (existing) setForm({ ...form, ...existing }); /* eslint-disable-next-line */ }, [existing]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
-  if (!user) return <Navigate to="/signin" replace />;
+  if (!user) return <SignInRedirect />;
 
   const toggle = (key: string, value: string) =>
     setForm((f: any) => ({ ...f, [key]: f[key].includes(value) ? f[key].filter((v: string) => v !== value) : [...f[key], value] }));

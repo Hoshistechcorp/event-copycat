@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, package
     }
     if (!user) {
       toast({ title: "Sign in required", description: "Sign in to request a quote." });
+      saveReturnTo();
       navigate("/signin");
       return;
     }

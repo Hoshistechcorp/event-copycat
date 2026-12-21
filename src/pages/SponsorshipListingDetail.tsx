@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { formatMoney } from "@/lib/money";
 import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
@@ -35,7 +36,7 @@ const SponsorshipListingDetail = () => {
   const gw = routeGateway(listing.currency);
 
   const submit = async () => {
-    if (!user) { navigate("/signin"); return; }
+    if (!user) { saveReturnTo(); navigate("/signin"); return; }
     if (!brand) { navigate("/brand/setup"); return; }
     try {
       await createOffer.mutateAsync({

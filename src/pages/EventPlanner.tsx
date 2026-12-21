@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
@@ -117,7 +118,7 @@ const EventPlanner = () => {
   }, [recCats, data.date, data.selectedVendors, categories, allVendors]);
 
   const persist = async (status: "draft" | "planned") => {
-    if (!user) { navigate("/signin"); return; }
+    if (!user) { saveReturnTo(); navigate("/signin"); return; }
     setSaving(status === "draft" ? "draft" : "publish");
     try {
       const eventDate = data.date ? new Date(data.date) : new Date(Date.now() + 30 * 24 * 3600 * 1000);

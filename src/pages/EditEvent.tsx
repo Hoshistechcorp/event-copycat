@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -69,7 +70,7 @@ const EditEvent = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!userId) { navigate("/signin", { replace: true }); return; }
+    if (!userId) { saveReturnTo(); navigate("/signin", { replace: true }); return; }
     if (!id) { navigate("/dashboard", { replace: true }); return; }
     let active = true;
     setLoadingEvent(true);

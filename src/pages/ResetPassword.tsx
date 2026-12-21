@@ -25,12 +25,16 @@ const ResetPassword = () => {
 
   const allChecksPassed = passwordChecks.every((c) => c.test(password));
 
+  // "ready": opened from a reset email. "expired": the link is used up or too old.
+  const [linkState] = useState<"ready" | "expired" | "none">(() => {
+    const where = window.location.hash + window.location.search;
+    if (/error(_code|_description)?=/.test(where)) return "expired";
+    return /type=recovery|[?&]code=/.test(where) ? "ready" : "none";
+  });
+
   useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash.includes("type=recovery")) {
-      navigate("/signin");
-    }
-  }, [navigate]);
+    if (linkState === "none") navigate("/signin", { replace: true });
+  }, [navigate, linkState]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +54,9 @@ const ResetPassword = () => {
     setLoading(false);
 
     if (error) {
-      setError(error.message);
+      setError(/session/i.test(error.message)
+        ? "This reset link has expired or was already used. Request a new one."
+        : error.message);
     } else {
       setSuccess(true);
       setTimeout(() => navigate("/"), 2000);
@@ -67,6 +73,18 @@ const ResetPassword = () => {
           <h1 className="text-xl font-extrabold text-foreground mb-2">Password updated!</h1>
           <p className="text-sm text-muted-foreground">Redirecting you to the app...</p>
         </motion.div>
+      </div>
+    );
+  }
+
+  if (linkState === "expired") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="w-full max-w-sm text-center">
+          <h1 className="text-xl font-extrabold text-foreground mb-2">This reset link has expired</h1>
+          <p className="text-sm text-muted-foreground mb-6">Reset links work once and only for a short time. Request a new one to continue.</p>
+          <Button className="rounded-xl font-bold" asChild><Link to="/forgot-password">Send a new link</Link></Button>
+        </div>
       </div>
     );
   }

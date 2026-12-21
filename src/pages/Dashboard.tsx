@@ -1,5 +1,6 @@
+import SignInRedirect from "@/components/SignInRedirect";
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -83,7 +84,7 @@ const Dashboard = () => {
     );
   }
 
-  if (!user) return <Navigate to="/signin" replace />;
+  if (!user) return <SignInRedirect />;
 
   const publishedCount = events.filter((e) => e.status === "published").length;
 

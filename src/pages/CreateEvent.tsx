@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -96,7 +97,7 @@ const CreateEvent = () => {
   const [recoveryId, recover] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && !userId) navigate("/signin", { replace: true });
+    if (!authLoading && !userId) { saveReturnTo(); navigate("/signin", { replace: true }); }
   }, [authLoading, userId, navigate]);
 
   const draftKey = userId ? `ibloov_draft_event_${userId}` : null;

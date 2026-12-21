@@ -1,3 +1,4 @@
+import { takeReturnTo } from "@/lib/returnTo";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -30,7 +31,7 @@ const SignIn = () => {
     if (error) {
       setError(error.message);
     } else {
-      navigate("/");
+      navigate(takeReturnTo() ?? "/");
     }
   };
 

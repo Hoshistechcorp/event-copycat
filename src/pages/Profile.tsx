@@ -1,3 +1,4 @@
+import { saveReturnTo } from "@/lib/returnTo";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -75,6 +76,7 @@ const Profile = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!userId) {
+      saveReturnTo();
       navigate("/signin", { replace: true });
       return;
     }
