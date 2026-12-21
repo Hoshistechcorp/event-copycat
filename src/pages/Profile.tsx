@@ -31,6 +31,8 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
 
 const Profile = () => {
   const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
+  const savedAccountType = user?.user_metadata?.account_type === "host" ? "host" : "attendee";
   const navigate = useNavigate();
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
@@ -72,7 +74,7 @@ const Profile = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!userId) {
       navigate("/signin", { replace: true });
       return;
     }
@@ -81,12 +83,12 @@ const Profile = () => {
     const fetchProfile = async () => {
       try {
         const { data, error } = await supabase.from("profiles")
-          .select("display_name, avatar_url").eq("user_id", user.id).single();
+          .select("display_name, avatar_url").eq("user_id", userId).single();
         if (cancelled) return;
         if (error || !data) throw error;
         setDisplayName(data.display_name || "");
         setAvatarUrl(data.avatar_url);
-        setAccountType(user.user_metadata?.account_type || "attendee");
+        setAccountType(savedAccountType);
         setLoadingProfile(false);
       } catch {
         if (cancelled) return;
@@ -96,7 +98,7 @@ const Profile = () => {
     };
     void fetchProfile();
     return () => { cancelled = true; };
-  }, [authLoading, user?.id, navigate, toast]);
+  }, [authLoading, userId, savedAccountType, navigate, toast]);
 
   useEffect(() => () => {
     if (avatarPreview) URL.revokeObjectURL(avatarPreview);

@@ -1,162 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronDown, MapPin, Plus, Search, Users, X } from 'lucide-react'
-import { places, names, slug, uid, money } from './data'
+import { names, slug, uid, money } from './data'
+import type { PlanningContext } from './PlanningTypes'
+import {
+  units, amenities, days, daytime, fmt, blank, flip, per,
+  getSpaces, spaceEstimate, spaceIssue, venueBudget,
+  type Request, type Unit, type Space,
+} from './SpaceHelpers'
 import './places.css'
 
-const units = ['hour', 'day', 'guest', 'event'] as const
-type Unit = (typeof units)[number]
-const amenities = [
-  'Wheelchair access',
-  'Sound system',
-  'Catering',
-  'Wi-Fi',
-  'Covered space',
-  'Parking',
-  'Staff',
-  'Equipment',
-]
-const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-export type Space = {
-  id: string
-  title: string
-  city: string
-  zone?: string
-  currency: string
-  price: number
-  unit: Unit
-  capacity: number
-  owner: string
-  film: string
-  kind: 'Venue' | 'Experience'
-  details: string
-  district: string
-  features: string[]
-  week: number[]
-  blocked: string[]
-  paused?: boolean
-  sample?: boolean
-}
-type Request = {
-  id: string
-  spaceId: string
-  eventId: string
-  eventTitle: string
-  title: string
-  owner: string
-  body: string
-  reply?: string
-  status: 'requested' | 'quoted' | 'declined' | 'confirmed' | 'withdrawn'
-  amount: number
-  currency: string
-  date: string
-  guests: number
-  duration: number
-  unit: Unit
-  quote?: number
-}
-const allWeek = [0, 1, 2, 3, 4, 5, 6]
-const daytime = (city: string, d = new Date(), zone?: string) =>
-  d.toLocaleDateString('sv-SE', { timeZone: zone || slug(city)[3] })
-const fmt = (d: string) =>
-  new Date(d + 'T12:00Z').toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-const blank = (city: string, lookup: any = slug): Space => ({
-  id: '',
-  title: '',
-  city,
-  zone: lookup(city)[3],
-  currency: lookup(city)[2],
-  price: 0,
-  unit: 'event',
-  capacity: 30,
-  owner: '',
-  film: lookup(city)[1],
-  kind: 'Venue',
-  details: '',
-  district: '',
-  features: [],
-  week: allWeek,
-  blocked: [],
-})
-const catalog = places.flatMap(([city, film, currency, , district], i) => {
-  const base = [95, 95000, 420, 135, 15000, 320, 155][i]
-  const labels = [
-    ['Southbank Hall', 'Riverfront Print Club', 'Waterloo Studio'],
-    ['Atlantic Pavilion', 'Island Supper Club', 'Oniru Loft'],
-    ['Harbour Gallery', 'Marina Coffee Lab', 'Pier Studio'],
-    ['Brooklyn Works', 'Vinyl Listening Table', 'Bridge Loft'],
-    ['Kiyosumi Hall', 'Tea & Textiles', 'Paper Studio'],
-    ['Urca Pavilion', 'Samba Workshop', 'Recanto Terrace'],
-    ['Quay Warehouse', 'Harbour Run & Brunch', 'Quay Studio'],
-  ][i]
-  return labels.map(
-    (title, j): Space => ({
-      ...blank(city),
-      sample: true,
-      id: film + '-space-' + j,
-      title,
-      district,
-      owner: title + ' team',
-      currency,
-      film,
-      kind: j === 1 ? 'Experience' : 'Venue',
-      capacity: [1500, 40, 180][j],
-      price: [base * 42, Math.ceil(base * 0.28), base][j],
-      unit: j === 0 ? 'day' : j === 1 ? 'guest' : 'hour',
-      week: j === 1 ? [4, 5, 6, 0] : allWeek,
-      features:
-        j === 0
-          ? amenities.slice(0, 6)
-          : j === 1
-            ? ['Staff', 'Equipment']
-            : ['Wi-Fi', 'Covered space', 'Sound system'],
-      details:
-        j === 0
-          ? 'A flexible event hall with a stage and a separate welcome area. Ask about seating layouts and load-in times.'
-          : j === 1
-            ? 'A guided two-hour session for your group. The facilitator and materials are included in the per-person rate.'
-            : 'A light-filled room for launches, workshops and private dinners. Allow setup and cleanup time in the hire period.',
-    }),
-  )
-})
-export const getSpaces = (store: any): Space[] =>
-  [...(store?.spaces || []), ...catalog].map((s: Space) => ({
-    ...s,
-    blocked: [
-      ...s.blocked,
-      ...(store?.requests || [])
-        .filter((r: Request) => r.status === 'confirmed' && r.spaceId === s.id)
-        .map((r: Request) => r.date),
-    ],
-  }))
-const flip = <T,>(a: T[], v: T) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v])
-const per = (u: Unit) =>
-  u === 'guest' ? 'per guest' : u === 'event' ? 'per event' : u === 'day' ? 'per day' : 'per hour'
-export function spaceEstimate(p: Space, guests: number, hours: number) {
-  return Math.round(p.price * (p.unit === 'guest' ? guests : p.unit === 'hour' ? hours : 1) * 100) / 100
-}
-export function spaceIssue(s: Space, requests: Request[], d: string, count: number, hours: number) {
-  if (s.paused) return 'Listing paused'
-  if (!Number.isSafeInteger(count) || count < 1 || count > s.capacity) return 'Check guest count'
-  if (s.unit === 'hour' && (!Number.isInteger(hours) || hours < 1 || hours > 24)) return 'Choose 1–24 hours'
-  if (!d || d < daytime(s.city, new Date(), s.zone)) return 'Choose an upcoming date'
-  if (!s.week.includes(new Date(d + 'T12:00Z').getUTCDay()) || s.blocked.includes(d))
-    return 'Unavailable on this date'
-  if (requests.some((r) => r.status === 'confirmed' && r.date === d && r.spaceId === s.id))
-    return 'Already booked for the day'
-  return ''
-}
 function SpaceForm({
   p,
   save,
   reserved,
   ctx,
 }: {
-  ctx: any
+  ctx: PlanningContext
   p: Space
   save: (s: Space) => void
   reserved: boolean
@@ -363,7 +222,7 @@ function Booking({
   initial,
 }: {
   p: Space
-  ctx: any
+  ctx: PlanningContext
   requests: Request[]
   save: (r: Request) => void
   initial: { date: string; guests: number; hours: number }
@@ -372,31 +231,34 @@ function Booking({
     ctx.q?.get('draft') && ctx.store.draft?.city === p.city && ctx.store.draft?.draftId
       ? ctx.store.draft
       : null
-  const choices = [
+  const choices: {
+    id: string; city: string; date: string; title: string; capacity: number | string
+    draftId?: string; zone?: string; sample?: boolean
+  }[] = [
     ...(linked
       ? [
           {
             ...linked,
-            id: linked.draftId,
+            id: linked.draftId!,
             date: initial.date ? initial.date + 'T12:00:00Z' : new Date().toISOString(),
             title: linked.title || 'Current draft',
           },
         ]
       : []),
-    ...(ctx.events || []).filter((v: any) => v.city === p.city),
+    ...(ctx.events || []).filter((v) => v.city === p.city),
   ]
   const preferred = choices.find(
-    (v: any) =>
+    (v) =>
       v.id === ctx.event?.id && (!v.sample || ctx.q?.get('id') === v.id) && Date.parse(v.date) > Date.now(),
   )
   const [eventId, choose] = useState(linked?.draftId || preferred?.id || '')
-  const [guests, count] = useState(initial.guests || preferred?.capacity || Math.min(20, p.capacity)),
+  const [guests, count] = useState(initial.guests || Number(preferred?.capacity) || Math.min(20, p.capacity)),
     [hours, setHours] = useState(initial.hours || 3)
   const [d, pick] = useState(
       initial.date || (preferred ? daytime(p.city, new Date(preferred.date), p.zone) : ''),
     ),
     [body, type] = useState('')
-  const event = choices.find((v: any) => v.id === eventId)
+  const event = choices.find((v) => v.id === eventId)
   const amount = spaceEstimate(p, guests, hours)
   const missing = spaceIssue(p, requests, d, guests, hours)
   const dupe = requests.some(
@@ -448,15 +310,15 @@ function Booking({
           onChange={(e) => {
             const id = e.target.value
             choose(id)
-            const v = choices.find((x: any) => x.id === id)
+            const v = choices.find((x) => x.id === id)
             if (v) {
               pick(v.draftId ? linked?.date?.slice(0, 10) || '' : daytime(v.city, new Date(v.date), v.zone))
-              count(v.capacity)
+              count(Number(v.capacity))
             }
           }}
         >
           <option value="">Planning a new event</option>
-          {choices.map((e: any) => (
+          {choices.map((e) => (
             <option key={e.id} value={e.id}>
               {e.title}
             </option>
@@ -613,13 +475,7 @@ function RequestRow({
   )
 }
 
-export function venueBudget(value: unknown) {
-  const raw = String(value ?? '').trim()
-  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return 0
-  const n = Number(raw)
-  return n > 0 && n <= 1e12 ? n : 0
-}
-export default function Places({ ctx }: { ctx: any }) {
+export default function Places({ ctx }: { ctx: PlanningContext }) {
   const { city, store } = ctx,
     owner = ctx.page === 'list'
   const requests: Request[] = store.requests || [],

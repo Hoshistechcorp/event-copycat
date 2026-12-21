@@ -58,8 +58,8 @@ const BookingDialog = ({ open, onOpenChange, title, basePrice, vendorId, package
       onOpenChange(false);
       setEventDate("");
       setNotes("");
-    } catch (e: any) {
-      toast({ title: "Could not request a quote", description: e.message, variant: "destructive" });
+    } catch (e: unknown) {
+      toast({ title: "Could not request a quote", description: e instanceof Error ? e.message : "Review the request and try again.", variant: "destructive" });
     }
   };
 

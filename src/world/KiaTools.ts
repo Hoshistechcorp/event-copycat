@@ -1,6 +1,8 @@
-import { topics } from './Guide'
+import { topics } from './Topics'
+import { inferGuide } from './KiaIntent'
+import type { KiaContext, Proposal } from './KiaContext'
 import { money, localDate } from './data'
-import { getSpaces, spaceEstimate } from './Places'
+import { getSpaces, spaceEstimate } from './SpaceHelpers'
 import { prefs, initial } from './MarketCore'
 export type Action = { label: string; path: string; role?: string }
 export type Card = { head: string; detail: string; cover?: string; id?: string }
@@ -8,7 +10,7 @@ export type Reply = {
   answer: string
   actions: Action[]
   cards: Card[]
-  draft?: any
+  draft?: Proposal
   city: string
   ai?: boolean
 }
@@ -77,10 +79,10 @@ export function cityFor(text: string, names: string[]) {
     ].find(([k]) => q.includes(' ' + k + ' '))?.[1]
   )
 }
-export function localReply(ctx: any, question: string): Reply {
+export function localReply(ctx: KiaContext, question: string): Reply {
   const q = folded(question),
     city = cityFor(q, ctx.cityNames) || ctx.city,
-    currency = ctx.lookup(city)[2]
+    currency = String(ctx.lookup(city)[2])
   const size =
     Number(
       q
@@ -90,7 +92,7 @@ export function localReply(ctx: any, question: string): Reply {
         .replace(/,/g, ''),
     ) || 0
   const category = catRules.find(([, pattern]) => new RegExp('\\b(' + pattern + ')\\b').test(q))?.[0]
-  const make = (answer: string, actions: Action[], cards: Card[] = [], draft?: any) => ({
+  const make = (answer: string, actions: Action[], cards: Card[] = [], draft?: Proposal) => ({
     answer,
     actions,
     cards,
@@ -180,7 +182,7 @@ export function localReply(ctx: any, question: string): Reply {
     const m = ctx.store.market || initial
     const cards = ctx.events
       .filter(
-        (e: any) =>
+        (e) =>
           e.city === city &&
           Date.parse(e.date) > Date.now() &&
           !e.interest &&
@@ -189,7 +191,7 @@ export function localReply(ctx: any, question: string): Reply {
           prefs(m, e).enabled,
       )
       .slice(0, 3)
-      .map((e: any) => ({
+      .map((e) => ({
         head: e.title,
         detail: localDate(e) + ' · ' + e.capacity + ' capacity',
         cover: e.cover || e.film,
@@ -256,8 +258,10 @@ export function localReply(ctx: any, question: string): Reply {
       plan ? { title, city, capacity, budget, currency, category: category || 'Social' } : undefined,
     )
   }
+  const suggestion = inferGuide(question)
+  if (suggestion !== null && ![0, 2, 4, 6].includes(suggestion)) return topic(suggestion)
   const free = /\b(?:free|gratis|gratuit\w*)\b/.test(q)
-  const exact = ctx.events.find((e: any) => folded(e.title).length > 3 && q.includes(folded(e.title)))
+  const exact = ctx.events.find((e) => folded(e.title).length > 3 && q.includes(folded(e.title)))
   if (
     free ||
     category ||
@@ -267,14 +271,14 @@ export function localReply(ctx: any, question: string): Reply {
     )
   ) {
     const list = ctx.events.filter(
-      (e: any) =>
+      (e) =>
         Date.parse(e.date) > Date.now() &&
         (exact ? e.id === exact.id : e.city === city) &&
         (!free || (!e.interest && !e.testRun && e.price === 0)) &&
         (!budget || e.price <= budget) &&
         (!category || exact || category === e.category),
     )
-    const cards = list.slice(0, 4).map((e: any) => ({
+    const cards = list.slice(0, 4).map((e) => ({
       id: e.id,
       head: e.title,
       detail: localDate(e, true) + ' · ' + (e.interest ? 'Interest only' : money(e.price, e.currency)),
@@ -290,6 +294,7 @@ export function localReply(ctx: any, question: string): Reply {
       cards,
     )
   }
+  if (suggestion !== null) return topic(suggestion)
   const words: string[] = q.match(/[\p{L}]+/gu) || []
   const rank = (t: string[]) =>
     words.reduce(
@@ -305,43 +310,76 @@ export function localReply(ctx: any, question: string): Reply {
         action('Open guide', 'guide'),
       ])
 }
-export function validateReply(ctx: any, raw: any, question: string): Reply | null {
+type Fields = Record<string, unknown>
+const record = (x: unknown): x is Fields => x !== null && typeof x === 'object' && !Array.isArray(x)
+export function validateReply(ctx: KiaContext, raw: unknown, question: string): Reply | null {
+  if (!record(raw)) return null
   if (!raw || raw.mode !== 'ai' || typeof raw.answer !== 'string' || !raw.answer.trim()) return null
   const city = cityFor(question, ctx.cityNames) || ctx.city
   const actions: Action[] = [],
     cards: Card[] = []
-  const rows = (v: any) => (Array.isArray(v) ? v.slice(0, 5).filter((x) => x && typeof x === 'object') : [])
+  const rows = (v: unknown): Fields[] => (Array.isArray(v) ? v.slice(0, 5).filter(record) : [])
   for (const a of rows(raw.actions))
     if (typeof a.path === 'string' && publicRoute.test(a.path) && typeof a.label === 'string')
       actions.push(action(a.label.slice(0, 55), a.path.slice(7)))
-  const cost = (r: any) => {
+  const cost = (r: Fields) => {
     if (r.priceMinor === null) return 'No price'
-    if (!Number.isSafeInteger(r.priceMinor) || r.priceMinor < 0 || !/^[A-Z]{3}$/.test(r.currency))
+    if (
+      typeof r.priceMinor !== 'number' ||
+      typeof r.currency !== 'string' ||
+      !Number.isSafeInteger(r.priceMinor) ||
+      r.priceMinor < 0 ||
+      !/^[A-Z]{3}$/.test(r.currency)
+    )
       return 'Check price'
     const n = new Intl.NumberFormat(undefined, { style: 'currency', currency: r.currency })
     return r.priceMinor
       ? n.format(r.priceMinor / 10 ** (n.resolvedOptions().maximumFractionDigits ?? 2))
       : 'Free'
   }
-  for (const e of rows(raw.events))
+  for (const e of rows(raw.events).filter(
+    (e) =>
+      typeof e.title === 'string' &&
+      typeof e.city === 'string' &&
+      typeof e.startsAt === 'string' &&
+      Number.isFinite(Date.parse(e.startsAt)) &&
+      Number.isSafeInteger(e.remaining),
+  ))
     cards.push({
       head: String(e.title),
-      detail: [e.city, new Date(e.startsAt).toLocaleDateString(), cost(e), e.remaining + ' available'].join(
-        ' · ',
-      ),
+      detail: [
+        e.city,
+        new Date(String(e.startsAt)).toLocaleDateString(),
+        cost(e),
+        e.remaining + ' available',
+      ].join(' · '),
     })
   if (cards.length) actions.push(action('Open ticket service', 'engine'))
-  for (const s of rows(raw.venues))
+  for (const s of rows(raw.venues).filter(
+    (s) =>
+      typeof s.title === 'string' &&
+      typeof s.unit === 'string' &&
+      typeof s.city === 'string' &&
+      Number.isSafeInteger(s.capacity),
+  ))
     cards.push({
       head: String(s.title),
       detail: [s.city, s.capacity + ' max', cost(s) + ' / ' + s.unit].join(' · '),
     })
-  for (const s of rows(raw.sponsors))
+  for (const s of rows(raw.sponsors).filter(
+    (s) => typeof s.name === 'string' && typeof s.category === 'string' && typeof s.city === 'string',
+  ))
     cards.push({ head: String(s.name), detail: [s.city, s.category].join(' · ') })
-  if (raw.venues?.length || raw.sponsors?.length) actions.push(action('Open partner service', 'partners'))
+  if (rows(raw.venues).length || rows(raw.sponsors).length)
+    actions.push(action('Open partner service', 'partners'))
   const d = raw.draft
   const draft =
-    d &&
+    record(d) &&
+    typeof d.city === 'string' &&
+    typeof d.currency === 'string' &&
+    typeof d.capacity === 'number' &&
+    typeof d.budget === 'number' &&
+    typeof d.category === 'string' &&
     ctx.cityNames.includes(d.city) &&
     ctx.lookup(d.city)[2] === d.currency &&
     typeof d.title === 'string' &&

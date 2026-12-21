@@ -1,3 +1,4 @@
+import type { KiaContext } from './KiaContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   active,
+  marketDate,
   blocked,
   categories,
   day,
@@ -74,13 +76,6 @@ const date = (s: string) =>
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
-  })
-export const marketDate = (e: Listing & { zone?: string }, full = false) =>
-  new Date(e.date).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(full ? { year: 'numeric' } : {}),
-    timeZone: e.zone || 'UTC',
   })
 const dateOptions = (s: string) => s?.slice(0, 10) || day()
 const key = () => crypto.randomUUID()
@@ -171,7 +166,7 @@ function Proof({ p, m }: { p: Identity; m: MarketState }) {
     </div>
   )
 }
-export function Sponsored({ ctx, eventId }: { ctx: any; eventId: string }) {
+export function Sponsored({ ctx, eventId }: { ctx: { store: { market?: MarketState } }; eventId: string }) {
   const approved: Offer[] = (ctx.store?.market?.offers || []).filter(
     (o: Offer) => o.eventId === eventId && o.listed && active(o) && verified(o.profile.id) && funded(o),
   )
@@ -592,7 +587,7 @@ function Details({
   )
 }
 
-export default function Market({ ctx }: { ctx: any }) {
+export default function Market({ ctx }: { ctx: KiaContext }) {
   const host = ctx.page === 'offers',
     agency = ctx.page === 'agency'
   const m: MarketState = { ...initial, ...ctx.store.market }

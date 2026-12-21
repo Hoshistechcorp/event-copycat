@@ -1,3 +1,4 @@
+import type { KiaContext } from './KiaContext'
 import React, { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -41,8 +42,10 @@ const first = (t?: Seat) => t?.name?.trim().split(' ')[0] || 'Guest'
 const text = (s: string) => s.trim().slice(0, 600)
 const via = ['Inbox', 'Email', 'SMS', 'WhatsApp', 'Web push']
 type Prefs = ReturnType<typeof defaults>
+type Connections = { rooms?: Record<string, Room>; prefs?: Record<string, Prefs> }
+const emptyConnections: Connections = {}
 type Tools = {
-  ctx: any
+  ctx: KiaContext
   room: Room
   seats: Seat[]
   prefs: Prefs
@@ -57,9 +60,9 @@ type Tools = {
   end: number
 }
 
-export default function Connect({ ctx }: { ctx: any }) {
+export default function Connect({ ctx }: { ctx: KiaContext }) {
   const { event: e, role, page, key, store, go } = ctx
-  const root = store.connect || {},
+  const root = (store.connect as Connections | undefined) || emptyConnections,
     prefs: Prefs = root.prefs?.[key] || defaults()
   const current: Room = root.rooms?.[e?.id] || blank()
   const [at, setAt] = useState(Date.now)
@@ -74,8 +77,8 @@ export default function Connect({ ctx }: { ctx: any }) {
   const save = (v: Partial<Room>) =>
     ctx.update({ connect: { ...root, rooms: { ...root.rooms, [e.id]: { ...room, ...v } } } })
   useEffect(() => {
-    if (room !== current) save(room)
-  }, [room, current])
+    if (room !== current) ctx.update({ connect: { ...root, rooms: { ...root.rooms, [e.id]: room } } })
+  }, [room, current, ctx, e, root])
   const setPrefs = (v: Partial<Prefs>) =>
     ctx.update({ connect: { ...root, prefs: { ...root.prefs, [key]: { ...prefs, ...v } } } })
   const host = role === 'host',
@@ -493,10 +496,10 @@ function Inbox({ ctx, host, adult, seat, seats, room: r, save, stamp, now }: Too
     r.threads.some((m) => m.ticket === t.id && matches(m.text + ' ' + t.name)),
   )
   const market = (ctx.store.market?.offers || []).filter(
-    (o: any) => o.eventId === ctx.event.id && matches(o.brandName + ' ' + o.message),
+    (o) => o.eventId === ctx.event.id && matches(o.brandName + ' ' + o.message),
   )
   const requests = (ctx.store.requests || []).filter(
-    (o: any) => o.eventId === ctx.event.id && matches(o.title + ' ' + o.body),
+    (o) => o.eventId === ctx.event.id && matches(o.title + ' ' + o.body),
   )
   const open = (ticket: string) => {
     select(ticket)
@@ -545,7 +548,7 @@ function Inbox({ ctx, host, adult, seat, seats, room: r, save, stamp, now }: Too
                 <ArrowRight size={16} />
               </button>
             ))}
-          {market.map((o: any) => (
+          {market.map((o) => (
             <button
               key={o.id}
               className="ec-row"
@@ -565,7 +568,7 @@ function Inbox({ ctx, host, adult, seat, seats, room: r, save, stamp, now }: Too
               <ArrowRight size={16} />
             </button>
           ))}
-          {requests.map((o: any) => (
+          {requests.map((o) => (
             <button
               key={o.id}
               className="ec-row"

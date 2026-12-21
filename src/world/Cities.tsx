@@ -1,57 +1,9 @@
 import { useState } from 'react'
 import { MapPin, ChevronDown, Check, Globe2, Search, Plus, ArrowLeft } from 'lucide-react'
-import { names, slug } from './data'
-const supported = (kind: string, fallback: string[]): string[] => {
-  try {
-    return (Intl as any).supportedValuesOf(kind)
-  } catch {
-    return fallback
-  }
-}
-const local = Intl.DateTimeFormat().resolvedOptions().timeZone
-const zones = Array.from(
-  new Set([
-    ...supported('timeZone', [
-      'Europe/London',
-      'America/New_York',
-      'Asia/Dubai',
-      'Africa/Lagos',
-      'America/Sao_Paulo',
-      'Asia/Tokyo',
-      'Australia/Sydney',
-    ]),
-    local,
-    'UTC',
-  ]),
-).sort()
-const currencies = supported('currency', [
-  'GBP',
-  'USD',
-  'EUR',
-  'NGN',
-  'AED',
-  'JPY',
-  'AUD',
-  'BRL',
-  'CAD',
-  'INR',
-  'KES',
-  'ZAR',
-  'GHS',
-])
-export function directory(store: any) {
-  const added = (store.cities || []).filter(
-    (p: any) => typeof p.name === 'string' && currencies.includes(p.currency) && zones.includes(p.zone),
-  )
-  return {
-    cityNames: [...names, ...added.map((p: any) => p.name)],
-    lookup: (n: string) => {
-      const a = added.find((p: any) => p.name === n)
-      return a ? [a.name, 'nyc', a.currency, a.zone, 'Community film'] : slug(n)
-    },
-  }
-}
-function AddCity({ ctx, close, initial, apply }: any) {
+import { local, zones, currencies } from './CityData'
+import type { CityData, KiaContext } from './KiaContext'
+type Picker = { ctx: KiaContext; apply: (name: string, city?: CityData) => void }
+function AddCity({ ctx, close, initial, apply }: Picker & { close: () => void; initial: string }) {
   const [name, type] = useState(initial || ''),
     [zone, choose] = useState(local),
     [currency, price] = useState(''),
@@ -113,7 +65,7 @@ function AddCity({ ctx, close, initial, apply }: any) {
     </form>
   )
 }
-export function Cities({ ctx, apply }: any) {
+export function Cities({ ctx, apply }: Picker) {
   const [query, search] = useState(''),
     [add, form] = useState(false)
   const match = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -137,9 +89,7 @@ export function Cities({ ctx, apply }: any) {
         {results.map((n: string) => {
           const [, film, code, zone] = ctx.lookup(n),
             active = n === ctx.city
-          const count = ctx.events.filter(
-            (e: any) => e.city === n && Date.parse(e.date) > Date.now(),
-          ).length
+          const count = ctx.events.filter((e) => e.city === n && Date.parse(e.date) > Date.now()).length
           return (
             <button key={n} aria-pressed={active} onClick={() => apply(n)}>
               <img src={'/world/' + film + '.jpg'} alt="" />
@@ -168,7 +118,7 @@ export function Cities({ ctx, apply }: any) {
     </div>
   )
 }
-export function City({ ctx }: any) {
+export function City({ ctx }: { ctx: KiaContext }) {
   return (
     <button
       type="button"

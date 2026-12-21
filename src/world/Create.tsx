@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarCheck, Sparkles } from 'lucide-react'
 import { uid, atLocation, money, localDate } from './data'
-import { getSpaces, venueBudget } from './Places'
+import { getSpaces, venueBudget } from './SpaceHelpers'
+import { proposedPlan, quantity, categories } from './PlanHelpers'
+import type { Draft, PlanningContext } from './PlanningTypes'
+
 const steps = ['The idea', 'Place & price', 'Review']
 const links = [
   ['Before', 'Booking requests', 'venues'],
@@ -11,28 +14,7 @@ const links = [
   ['During', 'Event room', 'room'],
   ['After', 'Reviews & next event', 'after'],
 ]
-const categories = ['Music', 'Arts', 'Food', 'Social', 'Sport', 'Business', 'Other']
-const quantity = (value: unknown, fallback: number) => {
-  const n = Number(value)
-  return Number.isSafeInteger(n) && n > 0 && n <= 1000000 ? n : fallback
-}
-
-// Never merge unreviewed fields such as prices, publication, age or sponsor consent.
-export function proposedPlan(value: any, id: string | null, cities: string[]) {
-  if (!id || typeof value?.proposalId !== 'string' || value.proposalId !== id) return null
-  const city = cities.find((n) => n.toLowerCase() === String(value.city).trim().toLowerCase())
-  if (!city) return null
-  const budget = Number(value.budget)
-  return {
-    city,
-    title: typeof value.title === 'string' ? value.title.trim().slice(0, 88) : '',
-    category:
-      categories.find((x) => x.toLowerCase() === String(value.category).trim().toLowerCase()) || 'Other',
-    capacity: quantity(value.capacity, 50),
-    budget: Number.isFinite(budget) && budget >= 0 && budget <= 1e12 ? budget : 0,
-  }
-}
-export default function Create({ ctx }: any) {
+export default function Create({ ctx }: { ctx: PlanningContext }) {
   const { event: e, all, store, go, city, update, selectEvent } = ctx
   const proposalId = ctx.page === 'create' ? ctx.q.get('proposal') : null
   const [proposal] = useState(() => proposedPlan(store.kiaDraft, proposalId, ctx.cityNames))
@@ -48,10 +30,11 @@ export default function Create({ ctx }: any) {
   const budgetParam = venueBudget(ctx.q.get('budget'))
   const spaces = getSpaces({
     ...store,
-    requests: (store.requests || []).filter((r: any) => !savedId || r.eventId !== savedId),
+    requests: (store.requests || []).filter((r) => !savedId || r.eventId !== savedId),
   })
   const selected = proposal ? undefined : spaces.find((s) => s.id === ctx.q.get('space'))
-  const [d, set] = useState<any>(() => ({
+  const initialFields: Partial<Draft> = proposal || (!newPlan && store.draft) || {}
+  const [d, set] = useState<Draft>(() => ({
     city: selected?.city || city,
     title: '',
     category: 'Music',
@@ -67,7 +50,7 @@ export default function Create({ ctx }: any) {
     offers: false,
     mode: 'Event',
     repeat: 1,
-    ...(proposal || (!newPlan && store.draft) || {}),
+    ...initialFields,
     ...(selected
       ? {
           city: selected.city,
@@ -104,7 +87,7 @@ export default function Create({ ctx }: any) {
       differentDraft &&
       !confirm(
         'Replace your saved draft “' +
-          (store.draft.title || 'Untitled') +
+          (store.draft?.title || 'Untitled') +
           '” with this plan? Cancel to keep your saved draft.',
       )
     )
@@ -118,14 +101,14 @@ export default function Create({ ctx }: any) {
     heading.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }
-  const edit = (patch: any) => {
+  const edit = (patch: Partial<Draft>) => {
     set({ ...d, ...patch })
     warn('')
   }
   const space = spaces.find((s) => s.id === d.space),
     [, film, currency, zone] = ctx.lookup(d.city)
   const quote = (store.requests || []).find(
-    (r: any) =>
+    (r) =>
       d.draftId &&
       r.eventId === d.draftId &&
       r.spaceId === d.space &&
@@ -135,7 +118,7 @@ export default function Create({ ctx }: any) {
       (r.unit !== 'hour' || r.duration === +d.hours),
   )
   const cost = quote
-    ? quote.quote
+    ? quote.quote ?? 0
     : space
       ? space.price * (space.unit === 'guest' ? +d.capacity : space.unit === 'hour' ? +d.hours : 1)
       : 0
@@ -143,7 +126,7 @@ export default function Create({ ctx }: any) {
     (s) =>
       !s.paused &&
       s.city === d.city &&
-      s.capacity >= d.capacity &&
+      s.capacity >= +d.capacity &&
       (!d.date ||
         (!s.blocked.includes(d.date.slice(0, 10)) &&
           s.week.includes(new Date(d.date.slice(0, 10) + 'T12:00Z').getUTCDay()))),
@@ -153,8 +136,8 @@ export default function Create({ ctx }: any) {
     2
   const increment = 10 ** -digits
   if (ctx.page === 'host') {
-    const mine = all.filter((o: any) => !o.sample),
-      tickets = store.tickets.filter((t: any) => t.eventId === e.id && ['valid', 'used'].includes(t.status))
+    const mine = all.filter((o) => !o.sample),
+      tickets = store.tickets.filter((t) => t.eventId === e.id && ['valid', 'used'].includes(t.status))
     const phase = store.plan || {},
       progress = phase[e.id] || {}
     const jobs = [
@@ -188,7 +171,7 @@ export default function Create({ ctx }: any) {
               value={e.id}
               onChange={(ev) => selectEvent(ev.target.value, 'host')}
             >
-              {all.map((s: any) => (
+              {all.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.title} · {localDate(s)}
                 </option>
@@ -205,7 +188,7 @@ export default function Create({ ctx }: any) {
                   ? 'Test Run · Interest only'
                   : tickets.length +
                     ' passes · ' +
-                    tickets.filter((t: any) => t.status === 'used').length +
+                    tickets.filter((t) => t.status === 'used').length +
                     ' checked in'}
             </strong>
             {links.map(([when, label, p]) => (
@@ -214,9 +197,8 @@ export default function Create({ ctx }: any) {
                 key={p}
                 onClick={() => {
                   ctx.setRole(p === 'door' ? 'door' : 'host')
-                  p === 'venues'
-                    ? go('/world/venues?requests=1&id=' + encodeURIComponent(e.id))
-                    : selectEvent(e.id, p)
+                  if (p === 'venues') go('/world/venues?requests=1&id=' + encodeURIComponent(e.id))
+                  else selectEvent(e.id, p)
                 }}
               >
                 <small>{when}</small>
@@ -262,7 +244,7 @@ export default function Create({ ctx }: any) {
                       className="ew-line"
                       onClick={() =>
                         update({
-                          events: mine.map((x: any) =>
+                          events: mine.map((x) =>
                             x.id === e.id ? { ...x, interest: false, testRun: false } : x,
                           ),
                         })
@@ -276,8 +258,8 @@ export default function Create({ ctx }: any) {
                     onClick={() => {
                       if (confirm('Cancel this preview and void its practice passes?'))
                         update({
-                          events: mine.map((x: any) => (x.id === e.id ? { ...x, cancelled: true } : x)),
-                          tickets: store.tickets.map((t: any) =>
+                          events: mine.map((x) => (x.id === e.id ? { ...x, cancelled: true } : x)),
+                          tickets: store.tickets.map((t) =>
                             t.eventId === e.id ? { ...t, status: 'cancelled' } : t,
                           ),
                         })
@@ -308,7 +290,7 @@ export default function Create({ ctx }: any) {
   const start = () => {
     try {
       const dates = Array.from({ length: Number(d.repeat) }, (_, i) => {
-        let date = new Date(d.date + 'Z')
+        const date = new Date(d.date + 'Z')
         date.setUTCDate(date.getUTCDate() + i * 7)
         return atLocation(date.toISOString().slice(0, 16), zone)
       })
@@ -346,7 +328,7 @@ export default function Create({ ctx }: any) {
       update({
         ...consume,
         ...(!differentDraft ? { draft: null } : {}),
-        requests: store.requests.map((r: any) =>
+        requests: store.requests.map((r) =>
           d.draftId && d.draftId === r.eventId ? { ...r, eventId: items[0].id, eventTitle: d.title } : r,
         ),
         city: d.city,
@@ -355,8 +337,8 @@ export default function Create({ ctx }: any) {
         events: [...items, ...store.events],
       })
       go('/world/host?id=' + items[0].id)
-    } catch (e: any) {
-      warn(e.message)
+    } catch (e) {
+      warn(e instanceof Error ? e.message : String(e))
     }
   }
   return (
@@ -373,12 +355,12 @@ export default function Create({ ctx }: any) {
           </strong>
           <p>
             {d.city} · {d.capacity} guests ·{' '}
-            {d.budget > 0 ? money(+d.budget, currency) + ' budget' : 'Budget open'}. Review every detail
+            {+d.budget > 0 ? money(+d.budget, currency) + ' budget' : 'Budget open'}. Review every detail
             before creating your preview.
           </p>
           {differentDraft && (
             <p>
-              Your draft “{store.draft.title || 'Untitled'}” stays saved. Saving this plan instead needs
+              Your draft “{store.draft?.title || 'Untitled'}” stays saved. Saving this plan instead needs
               your confirmation.
             </p>
           )}
@@ -386,7 +368,7 @@ export default function Create({ ctx }: any) {
       )}
       {differentDraft && !proposal && (
         <p className="ew-alert" role="status">
-          Your draft “{store.draft.title || 'Untitled'}” stays saved. Saving this plan instead needs your
+          Your draft “{store.draft?.title || 'Untitled'}” stays saved. Saving this plan instead needs your
           confirmation.
         </p>
       )}
@@ -399,8 +381,8 @@ export default function Create({ ctx }: any) {
               try {
                 if (!d.title.trim() || Date.parse(atLocation(d.date, zone)) <= Date.now())
                   throw Error('Enter an event name and a future time.')
-              } catch (er: any) {
-                warn(er.message)
+              } catch (er) {
+                warn(er instanceof Error ? er.message : String(er))
                 return
               }
             }
@@ -646,12 +628,12 @@ export default function Create({ ctx }: any) {
                 {space.title} · {money(cost, currency)} per session
               </b>
               <p>
-                {d.budget > 0
-                  ? cost > d.budget
-                    ? money(cost - d.budget, currency) + ' over budget'
+                {+d.budget > 0
+                  ? cost > +d.budget
+                    ? money(cost - +d.budget, currency) + ' over budget'
                     : cost === Number(d.budget)
                       ? 'This uses the full session budget.'
-                      : money(d.budget - cost, currency) + ' left in this session’s budget'
+                      : money(+d.budget - cost, currency) + ' left in this session’s budget'
                   : quote
                     ? 'Confirmed in preview for ' + quote.date
                     : 'Venue estimate only. Confirm dates with the owner.'}

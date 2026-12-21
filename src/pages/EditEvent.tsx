@@ -43,6 +43,7 @@ const STEPS = [
 const EditEvent = () => {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -68,13 +69,13 @@ const EditEvent = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { navigate("/signin", { replace: true }); return; }
+    if (!userId) { navigate("/signin", { replace: true }); return; }
     if (!id) { navigate("/dashboard", { replace: true }); return; }
     let active = true;
     setLoadingEvent(true);
     const fetchEvent = async () => {
       const [{ data: event, error: eventError }, { data: tierData, error: tierError }, { data: perfData, error: perfError }] = await Promise.all([
-        supabase.from("events").select("*").eq("id", id).eq("host_id", user.id).single(),
+        supabase.from("events").select("*").eq("id", id).eq("host_id", userId).single(),
         supabase.from("ticket_tiers").select("*").eq("event_id", id).order("created_at"),
         supabase.from("performers").select("*").eq("event_id", id).order("created_at"),
       ]);
@@ -112,7 +113,7 @@ const EditEvent = () => {
       navigate("/dashboard", { replace: true });
     });
     return () => { active = false; };
-  }, [authLoading, user?.id, id, navigate, toast]);
+  }, [authLoading, userId, id, navigate, toast]);
 
   if (authLoading || loadingEvent) {
     return (

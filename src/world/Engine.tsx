@@ -617,7 +617,9 @@ function ScanDesk({ eid, uid, api }: { eid: string; uid: string; api: Call }) {
       try {
         if (reader.isScanning) await reader.stop()
         reader.clear()
-      } catch {}
+      } catch {
+        /* The camera may already have stopped. */
+      }
     if (mounted.current) open(false)
   }
   useEffect(() => {

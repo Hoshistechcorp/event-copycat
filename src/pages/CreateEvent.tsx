@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ const STEPS = [
 
 const CreateEvent = () => {
   const { user, loading: authLoading } = useAuth();
+  const userId = user?.id;
   const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
@@ -95,10 +96,10 @@ const CreateEvent = () => {
   const [recoveryId, recover] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/signin", { replace: true });
-  }, [authLoading, user, navigate]);
+    if (!authLoading && !userId) navigate("/signin", { replace: true });
+  }, [authLoading, userId, navigate]);
 
-  const draftKey = user ? `ibloov_draft_event_${user.id}` : null;
+  const draftKey = userId ? `ibloov_draft_event_${userId}` : null;
 
   useEffect(() => {
     if (!draftKey || draftLoadedRef.current === draftKey) return;
@@ -112,7 +113,7 @@ const CreateEvent = () => {
     catch { warnStorage(true); }
   }, [draftKey]);
 
-  const saveText = () => {
+  const saveText = useCallback(() => {
     if (!draftKey || draftLoadedRef.current !== draftKey || completed.current) return false;
     const snap = {
       step, title, description, category, date, endDate, location, settings, invites,
@@ -128,14 +129,17 @@ const CreateEvent = () => {
       warnStorage(true);
       return false;
     }
-  };
+  }, [
+    draftKey, step, title, description, category, date, endDate, location, settings, invites,
+    performers, tiers, promoCodes, openToSponsorship, donateUrl, refundPolicy, videoUrl,
+  ]);
 
   // Leave the previous draft untouched while the user decides whether to resume it.
   useEffect(() => {
     if (!draftKey || restoreOpen || submitting || !draftLoadedRef.current) return;
     const t = setTimeout(saveText, 600);
     return () => clearTimeout(t);
-  }, [draftKey, restoreOpen, submitting, step, title, description, category, date, endDate, location, settings, invites, performers, tiers, promoCodes, openToSponsorship, donateUrl, refundPolicy, videoUrl]);
+  }, [draftKey, restoreOpen, submitting, saveText]);
 
   const restoreDraft = () => {
     if (!draftKey) return;

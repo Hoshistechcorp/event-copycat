@@ -1,3 +1,5 @@
+import type { KiaContext, CityData } from './KiaContext'
+import type { ReactNode } from 'react'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -38,7 +40,17 @@ export function Orbit() {
     </svg>
   )
 }
-export function Panel({ children, label, close, styleName = 'kc-modal' }: any) {
+export function Panel({
+  children,
+  label,
+  close,
+  styleName = 'kc-modal',
+}: {
+  children: ReactNode
+  label: string
+  close: () => void
+  styleName?: string
+}) {
   const modal = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = modal.current,
@@ -78,7 +90,15 @@ const tabs = [
   ['city', 'City'],
   ['welcome', 'Welcome'],
 ]
-export function GuideChat({ ctx, close, initial }: any) {
+export function GuideChat({
+  ctx,
+  close,
+  initial,
+}: {
+  ctx: KiaContext
+  close: () => void
+  initial: string
+}) {
   const [tab, switchTo] = useState(initial),
     [q, type] = useState(''),
     [asked, sent] = useState(''),
@@ -110,7 +130,7 @@ export function GuideChat({ ctx, close, initial }: any) {
     status('')
     wait(false)
   }
-  function pick(city: string, add?: any) {
+  function pick(city: string, add?: CityData) {
     reset()
     if (add) ctx.update({ cities: [...(ctx.store.cities || []), add], selected: '', city })
     else ctx.setCity(city)
@@ -162,7 +182,8 @@ export function GuideChat({ ctx, close, initial }: any) {
       const result = validateReply(ctx, await res.json(), value)
       if (!result) throw Error('invalid')
       if (!c.signal.aborted) answer(result)
-    } catch (e: any) {
+    } catch (err: unknown) {
+      const e = err instanceof Error ? err : new Error()
       if (abort.current !== c) return
       if (e.message === '401' || e.message === '403') {
         choose(false)
@@ -201,7 +222,7 @@ export function GuideChat({ ctx, close, initial }: any) {
       kiaDraft: { ...d, proposalId },
       role: 'host',
       city: d.city,
-      selected: ctx.events.find((e: any) => e.city === d.city)?.id,
+      selected: ctx.events.find((e) => e.city === d.city)?.id,
     })
     ctx.go('/world/create?proposal=' + encodeURIComponent(proposalId))
   }
@@ -224,7 +245,9 @@ export function GuideChat({ ctx, close, initial }: any) {
         aria-label="Guide tools"
         onKeyDown={(e) => {
           const i = tabs.findIndex((t) => t[0] === tab)
-          const n = ({ ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 } as any)[e.key]
+          const n = (
+            { ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 } as Record<string, number>
+          )[e.key]
           if (n != null) {
             e.preventDefault()
             changeTab(tabs[n][0])
@@ -462,7 +485,7 @@ export function GuideChat({ ctx, close, initial }: any) {
     </Panel>
   )
 }
-export function EngineerGuide({ ctx }: any) {
+export function EngineerGuide({ ctx }: { ctx: KiaContext }) {
   const tasks = [
     [
       'Check the preview',

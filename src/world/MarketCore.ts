@@ -190,3 +190,11 @@ export function finalize(o: Offer, host: boolean): Offer {
   if (next.hostOK && next.brandOK) return { ...next, status: 'completed', completedOn: day() }
   return next
 }
+
+export const marketDate = (e: Listing & { zone?: string }, full = false) =>
+  new Date(e.date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(full ? { year: 'numeric' } : {}),
+    timeZone: e.zone || 'UTC',
+  })

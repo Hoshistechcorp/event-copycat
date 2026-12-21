@@ -1,27 +1,20 @@
+import { claimTransfer, newCode, visitPass } from './PassHelpers'
+import type { PassRecord, PlanningContext } from './PlanningTypes'
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ArrowRight, CalendarDays, MapPin, ScanLine, Ticket, Users, Camera } from 'lucide-react'
 import { uid, money, localDate, calendar } from './data'
 import { Sponsored } from './Market'
-// Keep preview links scoped to the chosen event and individual group member.
-export function visitPass(ctx: any, eventId: string, passId: string, path: 'after' | 'inbox' | 'room') {
-  const ticket = ctx.store.tickets.find((t: any) => t.id === passId && t.eventId === eventId)
-  const event = ctx.all.find((e: any) => e.id === eventId)
-  if (!event || event.cancelled || !ticket || !['used', 'valid'].includes(ticket.status)) return
-  if (path === 'after' && (ticket.status !== 'used' || ticket.pending)) return
-  ctx.update({ role: 'guest', selected: eventId, city: event.city })
-  ctx.go('/world/' + path + '?' + new URLSearchParams({ id: eventId, pass: passId }).toString())
-}
-function Pass({ ctx, t }: any) {
+function Pass({ ctx, t }: { ctx: PlanningContext; t: PassRecord }) {
   const [show, toggle] = useState(false),
     [to, send] = useState('')
   const { store, update, all } = ctx,
-    e = all.find((s: any) => s.id === t.eventId)
+    e = all.find((s) => s.id === t.eventId)
   if (!e) return null
   const accessible = !e.cancelled && ['used', 'valid'].includes(t.status)
   const after = t.status === 'used' && !t.pending
-  const change = (v: any) =>
-    update({ tickets: store.tickets.map((o: any) => (o.id === t.id ? { ...t, ...v } : o)) })
+  const change = (v: Partial<PassRecord>) =>
+    update({ tickets: store.tickets.map((o) => (o.id === t.id ? { ...t, ...v } : o)) })
   return (
     <article className="ew-panel ew-stack">
       <p className="ew-kicker">
@@ -113,24 +106,18 @@ function Pass({ ctx, t }: any) {
     </article>
   )
 }
-const newCode = () => 'DEMO-' + uid().slice(0, 13).toUpperCase()
-// A transfer starts a new identity so private replies and visibility choices stay with the original holder.
-export function claimTransfer(t: any) {
-  if (t.status !== 'transferred' || !t.to?.trim()) throw Error('No pending transfer.')
-  return { id: uid(), status: 'valid', name: t.to.trim(), to: undefined, code: newCode() }
-}
-function Door({ ctx }: any) {
+function Door({ ctx }: { ctx: PlanningContext }) {
   const { store, event: e, update, role } = ctx
   const [value, set] = useState(''),
     [offline, off] = useState(!navigator.onLine),
     [msg, say] = useState(''),
     [camera, toggle] = useState(false)
-  const t = store.tickets.filter((t: any) => t.eventId === e.id),
-    used = t.filter((t: any) => t.status === 'used')
-  const pending = used.filter((t: any) => t.pending)
-  const admitted = used.find((t: any) => !t.pending)
+  const t = store.tickets.filter((t) => t.eventId === e.id),
+    used = t.filter((t) => t.status === 'used')
+  const pending = used.filter((t) => t.pending)
+  const admitted = used.find((t) => !t.pending)
   const verify = (v: string) => {
-    const seat = t.find((a: any) => a.code && a.code === v.trim().toUpperCase())
+    const seat = t.find((a) => a.code && a.code === v.trim().toUpperCase())
     if (e.cancelled || !seat || !['valid', 'used'].includes(seat.status)) {
       say('Unknown or inactive pass for this event.')
       return
@@ -140,7 +127,7 @@ function Door({ ctx }: any) {
       return
     }
     update({
-      tickets: store.tickets.map((a: any) =>
+      tickets: store.tickets.map((a) =>
         a.id === seat.id ? { ...a, status: 'used', pending: offline || !navigator.onLine } : a,
       ),
     })
@@ -152,7 +139,7 @@ function Door({ ctx }: any) {
   useEffect(() => {
     if (!camera) return
     let dead = false,
-      reader: any
+      reader: import('html5-qrcode').Html5Qrcode | undefined
     import('html5-qrcode')
       .then(async ({ Html5Qrcode }) => {
         if (dead) return
@@ -205,7 +192,7 @@ function Door({ ctx }: any) {
         <div className="ew-duo">
           <div className="ew-panel ew-stack">
             <h3>
-              {used.length} / {t.filter((a: any) => ['used', 'valid'].includes(a.status)).length} admitted
+              {used.length} / {t.filter((a) => ['used', 'valid'].includes(a.status)).length} admitted
             </h3>
             <form
               className="ew-form"
@@ -240,7 +227,7 @@ function Door({ ctx }: any) {
                 disabled={offline}
                 onClick={() => {
                   update({
-                    tickets: store.tickets.map((a: any) =>
+                    tickets: store.tickets.map((a) =>
                       a.eventId === e.id ? { ...a, pending: false } : a,
                     ),
                   })
@@ -257,8 +244,8 @@ function Door({ ctx }: any) {
               </button>
             )}
             {t
-              .filter((a: any) => a.code && a.status !== 'cancelled')
-              .map((s: any) => (
+              .filter((a) => a.code && a.status !== 'cancelled')
+              .map((s) => (
                 <button className="ew-line" key={s.id} onClick={() => verify(s.code)}>
                   {s.name} · {s.status === 'used' ? 'Scan again' : 'Scan'}
                 </button>
@@ -274,14 +261,14 @@ function Door({ ctx }: any) {
     </div>
   )
 }
-export default function Book({ ctx }: any) {
+export default function Book({ ctx }: { ctx: PlanningContext }) {
   const { event: e, store, go, update, selectEvent } = ctx
   const [qty, n] = useState(1),
     [name, who] = useState(''),
     [tier, choice] = useState('General')
-  const seats = store.tickets.filter((o: any) => o.eventId === e.id && o.status !== 'cancelled')
+  const seats = store.tickets.filter((o) => o.eventId === e.id && o.status !== 'cancelled')
   const left = Math.max(0, e.capacity - seats.length)
-  const activeSeat = seats.find((t: any) => ['used', 'valid'].includes(t.status))
+  const activeSeat = seats.find((t) => ['used', 'valid'].includes(t.status))
   const count = Math.min(qty, 10, left)
   const current = store.interest || [],
     waiting = current.includes(e.id)
@@ -305,14 +292,14 @@ export default function Book({ ctx }: any) {
           </div>
         ) : (
           <div className="ew-grid">
-            {store.tickets.map((t: any) => (
+            {store.tickets.map((t) => (
               <Pass key={t.id} t={t} ctx={ctx} />
             ))}
           </div>
         )}
         {ctx.all
-          .filter((a: any) => current.includes(a.id))
-          .map((a: any) => (
+          .filter((a) => current.includes(a.id))
+          .map((a) => (
             <button className="ew-line" key={a.id} onClick={() => selectEvent(a.id)}>
               {a.interest ? 'Following' : 'Waitlist'} · {a.title}
             </button>
@@ -396,7 +383,7 @@ export default function Book({ ctx }: any) {
               ev.preventDefault()
               if (!name.trim() || count < 1 || count > left || Date.parse(e.date) <= Date.now()) return
               const order = uid(),
-                items = Array.from({ length: count }, (_, i) => ({
+                items = Array.from({ length: count }, (_, i): PassRecord => ({
                   id: uid(),
                   eventId: e.id,
                   order,

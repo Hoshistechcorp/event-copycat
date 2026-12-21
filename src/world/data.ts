@@ -88,7 +88,7 @@ export const money = (value: number, currency: string) =>
         currency,
         maximumFractionDigits: value % 1 ? 2 : 0,
       }).format(value)
-export const localDate = (e: any, full = false) =>
+export const localDate = (e: { date: string; zone?: string }, full = false) =>
   new Date(e.date).toLocaleString('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -181,7 +181,14 @@ export function samples(epoch: number) {
     })
   })
 }
-export function calendar(e: any) {
+export function calendar(e: {
+  date: string
+  end?: string
+  title: string
+  venue: string
+  city: string
+  id: string
+}) {
   const clean = (s: string) => s.replace(/[\r\n]/g, ' ').replace(/[,;]/g, ' ')
   const date = (d: Date) => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
   const lines = [

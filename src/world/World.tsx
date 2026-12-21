@@ -23,7 +23,9 @@ import {
 import { names, places, slug, samples, localDate, money } from './data'
 import { Guide } from './Guide'
 import Spaces from './Places'
-import { directory, City } from './Cities'
+import { City } from './Cities'
+import { directory } from './CityData'
+import type { KiaContext, PreviewStore, PreviewEvent } from './KiaContext'
 import './world.css'
 import { Orbit, GuideChat, Panel, EngineerGuide } from './Kia'
 const RemoteMarket = lazy(() => import('./RemoteMarket'))
@@ -33,7 +35,7 @@ const Market = lazy(() => import('./Market')),
   Book = lazy(() => import('./Book')),
   Create = lazy(() => import('./Create')),
   Engine = lazy(() => import('./Engine'))
-export const roles = [
+const roles = [
   ['guest', 'Find tickets', 'discover'],
   ['host', 'Create & host', 'host'],
   ['owner', 'List a space', 'list'],
@@ -71,11 +73,13 @@ const initialCity = () => {
   if (zone.startsWith('Asia/')) return 'Tokyo'
   return 'London'
 }
-function get(key: string) {
+function get(key: string): PreviewStore {
   try {
     const cached = JSON.parse(localStorage.getItem(key) || 'null')
     if (cached?.epoch) return cached
-  } catch {}
+  } catch {
+    /* Start with an empty preview if the saved session is unreadable. */
+  }
   return {
     epoch: Date.now(),
     role: 'guest',
@@ -96,12 +100,12 @@ export default function World() {
     <Shell key={scope} scope={scope} session={session} />
   )
 }
-function Shell({ scope, session }: any) {
-  const [store, set] = useState<any>(() => get(scope)),
+function Shell({ scope, session }: { scope: string; session: KiaContext['session'] }) {
+  const [store, set] = useState<PreviewStore>(() => get(scope)),
     [error, err] = useState(false),
     [menu, open] = useState(false),
     [help, ask] = useState(false)
-  const update = (patch: any) => set((s: any) => ({ ...s, ...patch }))
+  const update = (patch: Partial<PreviewStore>) => set((s) => ({ ...s, ...patch }))
   useEffect(() => {
     try {
       localStorage.setItem(scope, JSON.stringify(store))
@@ -129,7 +133,7 @@ function Shell({ scope, session }: any) {
     q = new URLSearchParams(search)
   const city = store.city,
     role = store.role,
-    all = [...store.events, ...samples(store.epoch)],
+    all: PreviewEvent[] = [...store.events, ...samples(store.epoch)],
     events = all.filter((e) => !e.private && !e.cancelled)
   const event =
     all.find((e) => e.id === (q.get('id') || store.selected)) ||
@@ -194,7 +198,7 @@ function Shell({ scope, session }: any) {
         ? 'Find your people'
         : pages.find((p) => p[1] === page)?.[0] || page[0]?.toUpperCase() + page.slice(1)) +
       ' | iBloov Events'
-  }, [pathname, search])
+  }, [pathname, search, page])
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
@@ -284,7 +288,7 @@ function Shell({ scope, session }: any) {
                       venues: ['list', 'venues'],
                       host: ['host', 'create', 'door'],
                       brands: ['offers', 'agency', 'brands'],
-                    } as any
+                    } as Record<string, string[]>
                   )[p].includes(page)
                     ? 'page'
                     : undefined
@@ -470,7 +474,7 @@ function Shell({ scope, session }: any) {
     </div>
   )
 }
-function Discover({ ctx }: any) {
+function Discover({ ctx }: { ctx: KiaContext }) {
   const { events, store, city, page, update, go, selectEvent } = ctx
   const [term, search] = useState(''),
     [cat, filter] = useState('All'),
@@ -508,7 +512,7 @@ function Discover({ ctx }: any) {
   }, [paused, film, ctx.obstructed])
   const rows = events
     .filter(
-      (e: any) =>
+      (e) =>
         Date.parse(e.date) > Date.now() &&
         (away || e.city === city) &&
         (cat === 'All' ||
@@ -517,7 +521,7 @@ function Discover({ ctx }: any) {
           (cat === 'Saved' && store.saved.includes(e.id))) &&
         [e.city, e.title, e.venue, e.category].join(' ').toLowerCase().includes(term.trim().toLowerCase()),
     )
-    .sort((a: any, b: any) => Date.parse(a.date) - Date.parse(b.date))
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
   const [fav, save] = [
     store.saved,
     (id: string) =>
@@ -586,7 +590,7 @@ function Discover({ ctx }: any) {
               {String(idx + 1).padStart(2, '0')} &nbsp; / &nbsp; {String(cities.length).padStart(2, '0')}
             </span>
             <i />
-            {area}{' '}
+            {String(area)}{' '}
             <button
               aria-label="Previous city"
               onClick={() => ctx.setCity(cities[(idx + cities.length - 1) % cities.length])}
@@ -642,7 +646,7 @@ function Discover({ ctx }: any) {
           </div>
         </div>
         <div className="ew-grid">
-          {rows.map((e: any) => (
+          {rows.map((e) => (
             <article key={e.id} className="ew-card">
               <button onClick={() => selectEvent(e.id)}>
                 <div className="ew-photo">
