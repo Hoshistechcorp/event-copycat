@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Sparkles, Search, ArrowLeft, Users, MapPin, Heart } from "lucide-react";
+import { Sparkles, Search, ArrowLeft, Users, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -11,13 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 
 const VIBES = ["luxury", "intimate", "viral", "traditional", "afrobeats", "minimal", "festival"];
-const POPULAR_CITIES = ["All", "New York", "London", "Paris", "Dubai", "Tokyo", "Lagos", "Mumbai", "São Paulo", "Sydney"];
 
 const BloovExperiences = () => {
   const { data: packages = [], isLoading } = usePackages();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
-  const [city, setCity] = useState("All");
   const [vibe, setVibe] = useState<string | null>(null);
   const [size, setSize] = useState<number[]>([300]);
 
@@ -67,7 +65,7 @@ const BloovExperiences = () => {
               </span>
             </h1>
             <p className="text-muted-foreground text-lg max-w-xl">
-              Curated event blueprints with multiple options per type. Tune by taste, guest size, and city — then make it yours.
+              Curated event blueprints with multiple options per type. Tune by taste and guest size, then make it yours.
             </p>
           </motion.div>
         </div>
@@ -113,28 +111,7 @@ const BloovExperiences = () => {
               </label>
               <Slider value={size} onValueChange={setSize} min={20} max={2000} step={10} />
             </div>
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5" /> City — anywhere in the world
-              </label>
-              <Input
-                value={city === "All" ? "" : city}
-                onChange={(e) => setCity(e.target.value || "All")}
-                placeholder="Type your city (e.g. Berlin, Bali, Mexico City)"
-                className="mb-2"
-              />
-              <div className="flex flex-wrap gap-1.5">
-                {POPULAR_CITIES.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setCity(c)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold ${city === c ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground">Packages do not carry a location yet, so there is no city filter.</p>
             <div>
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
                 <Heart className="h-3.5 w-3.5" /> Vibe

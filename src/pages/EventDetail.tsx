@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { BadgeCheck, MapPin, Calendar, Clock, Users, ArrowLeft, Share2, Heart, Check, Music, Loader2, Globe, Lock, EyeOff, FlaskConical, ShieldCheck, Handshake, Heart as HeartIcon, Copy, ExternalLink, Mail } from "lucide-react";
+import { BadgeCheck, MapPin, Calendar, Clock,  ArrowLeft, Share2, Heart, Check, Music, Loader2, Globe, Lock, EyeOff, FlaskConical, Handshake, Heart as HeartIcon, Copy, ExternalLink, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +17,7 @@ import { useDbEvent } from "@/hooks/useDbEvents";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { parseVideoUrl } from "@/lib/videoEmbed";
+import { canShowLocation } from "@/lib/locationReveal";
 
 const isUuid = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -36,8 +37,9 @@ const EventDetail = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [rsvpOpen, setRsvpOpen] = useState(false);
   const [hasTicket, setHasTicket] = useState(false);
-  const [hasRsvp, setHasRsvp] = useState(false);
-  const [refundOpen, setRefundOpen] = useState(false);
+  const [rsvpStatus, setRsvpStatus] = useState<string | null>(null);
+  const hasRsvp = rsvpStatus !== null;
+  const isGoing = rsvpStatus === "going";
   const [sponsorOpen, setSponsorOpen] = useState(false);
   const [sponsorMessage, setSponsorMessage] = useState("");
 
@@ -46,10 +48,10 @@ const EventDetail = () => {
     (async () => {
       const [{ data: tix }, { data: rsvp }] = await Promise.all([
         supabase.from("ticket_purchases").select("id").eq("event_id", id!).eq("buyer_user_id", user.id).limit(1),
-        supabase.from("rsvps").select("id").eq("event_id", id!).eq("user_id", user.id).limit(1),
+        supabase.from("rsvps").select("id, status").eq("event_id", id!).eq("user_id", user.id).limit(1),
       ]);
       setHasTicket((tix?.length || 0) > 0);
-      setHasRsvp((rsvp?.length || 0) > 0);
+      setRsvpStatus(rsvp?.[0]?.status ?? null);
     })();
   }, [user, id, isDbId]);
 
@@ -75,10 +77,11 @@ const EventDetail = () => {
   const reveal: string = event.location_reveal || "always";
   const hoursToEvent = eventDate ? (eventDate.getTime() - Date.now()) / 3600000 : 0;
   const isHost = user && event.host_id && user.id === event.host_id;
-  const showLocation =
-    !isDbId || isHost || reveal === "always" ||
-    (reveal === "on_rsvp" && (hasTicket || hasRsvp)) ||
-    (reveal === "hours_before" && hoursToEvent <= (event.reveal_hours_before || 24));
+  // Display rule only: this page hides the venue; it is not a backend secrecy guarantee.
+  const showLocation = canShowLocation({
+    isDbEvent: isDbId, isHost: !!isHost, reveal, rsvpStatus, hoursToEvent,
+    revealHoursBefore: event.reveal_hours_before,
+  });
 
   const isOnline = event.event_format === "online";
   const isHybrid = event.event_format === "hybrid";
@@ -118,17 +121,9 @@ const EventDetail = () => {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-extrabold tracking-wider text-amber-600 uppercase">Test Run · Public Notice</p>
                     <p className="text-sm font-bold mt-0.5">This event is being validated by the host.</p>
-                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed flex items-start gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 mt-0.5 shrink-0" />
-                      <span>Your contribution is <span className="font-semibold text-foreground">100% refundable</span> if the event is cancelled or doesn't reach its threshold. You're helping decide if this happens for real.</span>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                      Interest only: RSVP to tell the host you'd come. No payment is taken, no ticket is issued and nothing is guaranteed, including that the event will happen.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setRefundOpen(true)}
-                      className="text-xs font-semibold text-amber-700 underline underline-offset-2 mt-2 hover:text-amber-800"
-                    >
-                      Read full refund policy
-                    </button>
                   </div>
                   <Button size="sm" variant="outline" className="rounded-xl shrink-0 hidden sm:inline-flex" onClick={copyShare}>
                     <Copy className="h-3.5 w-3.5 mr-1" /> Share
@@ -166,9 +161,9 @@ const EventDetail = () => {
                       </>
                     ) : (
                       <>
-                        <p className="text-sm font-semibold flex items-center gap-1.5"><EyeOff className="w-3.5 h-3.5" /> Location hidden</p>
+                        <p className="text-sm font-semibold flex items-center gap-1.5"><EyeOff className="w-3.5 h-3.5" /> Location not shown yet</p>
                         <p className="text-xs text-muted-foreground">
-                          {reveal === "on_rsvp" ? "Reveals after RSVP / ticket" : `Reveals ${event.reveal_hours_before}h before start`}
+                          {reveal === "on_rsvp" ? "Shown on this page once you RSVP as going" : `Shown on this page ${event.reveal_hours_before}h before start`}
                         </p>
                       </>
                     )}
@@ -177,10 +172,6 @@ const EventDetail = () => {
                 <div className="flex items-start gap-3 p-4 rounded-xl bg-secondary/50">
                   <Clock className="w-5 h-5 text-primary mt-0.5 shrink-0" />
                   <div><p className="text-sm font-semibold">Starts at {event.time}</p><p className="text-xs text-muted-foreground">Doors 30 mins early</p></div>
-                </div>
-                <div className="flex items-start gap-3 p-4 rounded-xl bg-secondary/50">
-                  <Users className="w-5 h-5 text-primary mt-0.5 shrink-0" />
-                  <div><p className="text-sm font-semibold">{event.vibing} vibing</p><p className="text-xs text-muted-foreground">People interested</p></div>
                 </div>
               </div>
 
@@ -212,7 +203,7 @@ const EventDetail = () => {
                 );
               })()}
 
-              {showLocation && isOnline && event.online_url && (hasTicket || hasRsvp || isHost) && (
+              {showLocation && isOnline && event.online_url && (hasTicket || isGoing || isHost) && (
                 <a href={event.online_url} target="_blank" rel="noopener noreferrer"
                   className="mt-5 block p-4 rounded-xl bg-primary/10 border border-primary/30 text-center text-sm font-bold text-primary">
                   <Globe className="inline w-4 h-4 mr-1.5" /> Join Live Stream
@@ -240,7 +231,7 @@ const EventDetail = () => {
                   <HeartIcon className="w-5 h-5 text-rose-500 fill-rose-500/30" aria-hidden="true" />
                   <h2 className="text-lg font-bold">Support this event</h2>
                 </div>
-                <p className="text-xs text-muted-foreground mb-4">Chip in via the host's iBloov FlexIt — every bit helps make it happen.</p>
+                <p className="text-xs text-muted-foreground mb-4">An optional external link added by the host.</p>
                 <div className="flex flex-col sm:flex-row gap-4 items-start">
                   {event.donate_flexit_qr_url && (
                     <img
@@ -265,7 +256,7 @@ const EventDetail = () => {
                     {event.donate_flexit_url && (
                       <p className="text-[11px] text-muted-foreground break-all">{event.donate_flexit_url}</p>
                     )}
-                    <p className="text-[10px] text-muted-foreground">Donations go directly to the host's iBloov FlexIt wallet. Opens in a new tab.</p>
+                    <p className="text-[10px] text-muted-foreground">Opens the host's own link in a new tab. iBloov does not process, verify or guarantee anything paid there.</p>
                   </div>
                 </div>
               </div>
@@ -315,54 +306,20 @@ const EventDetail = () => {
                   {hasRsvp ? (
                     <div className="p-4 rounded-xl bg-primary/10 border border-primary/30 text-center">
                       <Check className="w-6 h-6 text-primary mx-auto mb-1" />
-                      <p className="text-sm font-bold text-primary">You're going!</p>
+                      <p className="text-sm font-bold text-primary">{isGoing ? "You're going!" : rsvpStatus === "maybe" ? "You replied maybe" : "You replied not going"}</p>
+                      {!isGoing && <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setRsvpOpen(true)}>Change reply</Button>}
                     </div>
                   ) : (
                     <Button className="w-full rounded-xl h-12 font-bold" onClick={() => setRsvpOpen(true)}>RSVP Now</Button>
                   )}
-                  {isTestRun && event.tickets?.length > 0 && (
-                    <div className="mt-5 pt-5 border-t border-border">
-                      <div className="flex items-center gap-2 mb-3">
-                        <FlaskConical className="h-4 w-4 text-amber-600" />
-                        <h3 className="text-sm font-bold">Test Run contribution tiers</h3>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground mb-3">RSVP is required, and you also back the tier you'd buy at full price. You only pay a fraction now — refundable if the event doesn't go live.</p>
-                      <div className="space-y-2">
-                        {event.tickets.map((ticket: any, i: number) => {
-                          const pct = Number(ticket.test_fee_percent) || 0;
-                          const raw = Number(ticket.rawPrice) || 0;
-                          const due = pct > 0 ? (raw * pct) / 100 : raw;
-                          const cur = event.currency || "NGN";
-                          const fmt = (n: number) => n === 0 ? "Free" : `${cur} ${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-                          return (
-                            <button
-                              key={i}
-                              onClick={() => { setSelectedTicket(i); setCheckoutOpen(true); }}
-                              className="w-full text-left p-3 rounded-xl border border-border bg-secondary/40 hover:border-primary hover:bg-primary/5 transition-all"
-                            >
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="text-xs font-bold">{ticket.name}</span>
-                                <span className="text-xs font-extrabold text-primary">{fmt(due)}</span>
-                              </div>
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                                <span>Full price: <span className="line-through">{ticket.price}</span></span>
-                                {pct > 0 && <span className="font-semibold text-amber-700">Pay {pct}% now</span>}
-                              </div>
-                              <div className="mt-2 text-[10px] font-bold text-primary">Pay contribution →</div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <button onClick={() => setRefundOpen(true)} className="text-[11px] text-primary font-semibold mt-3 hover:underline">
-                        Read full refund policy →
-                      </button>
-                    </div>
+                  {isTestRun && (
+                    <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">Interest only. No payment is taken and nothing is guaranteed.</p>
                   )}
                 </>
               ) : (
                 <>
                   <h2 className="text-lg font-bold mb-1">Get Tickets</h2>
-                  <p className="text-xs text-muted-foreground mb-5">{event.is_paid ? "Select a ticket type" : "Free event — reserve your spot"}</p>
+                  <p className="text-xs text-muted-foreground mb-5">Checkout is unavailable in this preview. Prices are shown for information.</p>
 
                   <div className="space-y-3 mb-6">
                     {event.tickets.map((ticket: any, i: number) => (
@@ -377,35 +334,14 @@ const EventDetail = () => {
                             <li key={perk} className="text-xs text-muted-foreground flex items-center gap-1.5"><Check className="w-3 h-3 text-primary shrink-0" />{perk}</li>
                           ))}
                         </ul>
-                        {isTestRun && ticket.test_fee_percent > 0 && (
-                          <div className="mt-2 pt-2 border-t border-dashed border-border space-y-0.5">
-                            <div className="flex items-center gap-1.5 text-[10px] font-semibold text-amber-700">
-                              <FlaskConical className="h-3 w-3" /> Pay {ticket.test_fee_percent}% now · {(event.currency || "NGN")} {((Number(ticket.rawPrice) || 0) * ticket.test_fee_percent / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                            </div>
-                            <p className="text-[10px] text-muted-foreground">Refundable if the Test Run is cancelled</p>
-                          </div>
-                        )}
                       </button>
                     ))}
                   </div>
 
-                  {isTestRun && (
-                    <div className="mb-3 p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-start gap-2">
-                      <ShieldCheck className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        <span className="font-semibold text-foreground">Refund guarantee:</span> if this Test Run doesn't go live, you'll be refunded in full automatically.
-                      </p>
-                    </div>
-                  )}
-
                   <Button className="w-full rounded-xl h-12 text-sm font-bold" onClick={() => setCheckoutOpen(true)}>
-                    {event.tickets[selectedTicket].rawPrice === 0
-                      ? `Reserve ${event.tickets[selectedTicket].name}`
-                      : isTestRun && event.tickets[selectedTicket].test_fee_percent > 0
-                        ? `Pay ${event.tickets[selectedTicket].test_fee_percent}% Test Run contribution`
-                        : `Get ${event.tickets[selectedTicket].name}`}
+                    Checkout unavailable · see options
                   </Button>
-                  <p className="text-[10px] text-muted-foreground text-center mt-3">Secure checkout · Instant QR ticket</p>
+                  <p className="text-[10px] text-muted-foreground text-center mt-3">No payment is taken and no ticket is issued here.</p>
                 </>
               )}
             </div>
@@ -414,35 +350,10 @@ const EventDetail = () => {
       </section>
 
       <CheckoutModal open={checkoutOpen} onOpenChange={setCheckoutOpen} event={event} selectedTicketIndex={selectedTicket} />
-      {isDbId && <RsvpDialog open={rsvpOpen} onOpenChange={setRsvpOpen} eventId={id!} eventTitle={event.title} onRsvped={() => setHasRsvp(true)} />}
-
-      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
-        <DialogContent className="rounded-2xl max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" /> Test Run refund policy
-            </DialogTitle>
-            <DialogDescription>
-              Test Runs let hosts gauge real interest before committing. Your money is protected the whole time.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 text-sm">
-            <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-              <p className="font-semibold mb-1">100% refund — automatic</p>
-              <p className="text-xs text-muted-foreground">If the host cancels, doesn't reach the interest threshold, or doesn't promote the Test Run to a live event before the scheduled date, every contribution is refunded in full to the original payment method within 5–10 business days.</p>
-            </div>
-            <div className="p-3 rounded-xl bg-secondary/60 border border-border">
-              <p className="font-semibold mb-1">If the event goes live</p>
-              <p className="text-xs text-muted-foreground">Your Test Run contribution is converted into a real ticket at the tier you backed. You'll receive a QR ticket by email.</p>
-            </div>
-            <div className="p-3 rounded-xl bg-secondary/60 border border-border">
-              <p className="font-semibold mb-1">Donations via FlexIt</p>
-              <p className="text-xs text-muted-foreground">FlexIt donations are voluntary and processed by the host's iBloov FlexIt wallet. They're <span className="font-semibold">not refundable</span> through the Test Run guarantee — only ticket contributions are.</p>
-            </div>
-            <p className="text-[11px] text-muted-foreground">Need help with a specific refund? Contact iBloov Support from the help center.</p>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {isDbId && <RsvpDialog open={rsvpOpen} onOpenChange={setRsvpOpen} eventId={id!} eventTitle={event.title} onRsvped={async () => {
+        const { data } = await supabase.from("rsvps").select("status").eq("event_id", id!).eq("user_id", user?.id ?? "").limit(1);
+        setRsvpStatus(data?.[0]?.status ?? "going");
+      }} />}
 
       <Dialog open={sponsorOpen} onOpenChange={(o) => {
         setSponsorOpen(o);
@@ -458,7 +369,7 @@ const EventDetail = () => {
               <Handshake className="h-5 w-5 text-emerald-600" aria-hidden="true" /> Pitch this host
             </DialogTitle>
             <DialogDescription>
-              Customize your enquiry below — it'll be prefilled into the host contact page.
+              Customize your enquiry below. It is carried to the contact page as a draft and is not sent.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -484,7 +395,7 @@ const EventDetail = () => {
               return (
                 <Button asChild className="w-full rounded-xl justify-start" disabled={!sponsorMessage.trim()}>
                   <Link to={`/contact?${params.toString()}`}>
-                    <Mail className="h-4 w-4 mr-2" aria-hidden="true" /> Open host contact page (prefilled)
+                    <Mail className="h-4 w-4 mr-2" aria-hidden="true" /> Open contact draft (prefilled)
                   </Link>
                 </Button>
               );
@@ -492,7 +403,7 @@ const EventDetail = () => {
             <Button asChild className="w-full rounded-xl justify-start" variant="outline">
               <Link to="/sponsorships"><Handshake className="h-4 w-4 mr-2" aria-hidden="true" /> Submit an offer via Sponsorship Hub</Link>
             </Button>
-            <p className="text-[11px] text-muted-foreground pt-2">For privacy, host emails aren't published. iBloov forwards verified brand requests directly to the host.</p>
+            <p className="text-[11px] text-muted-foreground pt-2">Host emails aren't published and nothing here is delivered to the host.</p>
           </div>
         </DialogContent>
       </Dialog>

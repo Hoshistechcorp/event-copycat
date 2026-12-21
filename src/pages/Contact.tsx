@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import { motion } from "framer-motion";
 const Contact = () => {
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
 
   const topic = searchParams.get("topic");
   const eventTitle = searchParams.get("eventTitle");
@@ -22,24 +21,35 @@ const Contact = () => {
   const prefilledMessage = searchParams.get("message") || "";
   const isSponsorship = topic === "sponsorship";
 
-  const [subject, setSubject] = useState(prefilledSubject);
-  const [message, setMessage] = useState(prefilledMessage);
+  const DRAFT_KEY = "ibloov-contact-draft";
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { return null; } })();
+  const [name, setName] = useState<string>(saved?.name || "");
+  const [email, setEmail] = useState<string>(saved?.email || "");
+  const [subject, setSubject] = useState<string>(prefilledSubject || saved?.subject || "");
+  const [message, setMessage] = useState<string>(prefilledMessage || saved?.message || "");
+  const [hasDraft, setHasDraft] = useState(!!saved);
 
   useEffect(() => {
-    setSubject(prefilledSubject);
-    setMessage(prefilledMessage);
+    if (prefilledSubject) setSubject(prefilledSubject);
+    if (prefilledMessage) setMessage(prefilledMessage);
   }, [prefilledSubject, prefilledMessage]);
 
+  // Nothing is sent: the form only keeps a draft in this browser.
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      toast({ title: "Message sent!", description: "We'll get back to you soon." });
-      (e.target as HTMLFormElement).reset();
-      setSubject("");
-      setMessage("");
-    }, 1000);
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, email, subject, message }));
+      setHasDraft(true);
+      toast({ title: "Draft saved on this device", description: "It has not been sent to anyone." });
+    } catch {
+      toast({ title: "Could not save the draft", variant: "destructive" });
+    }
+  };
+
+  const clearDraft = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    setName(""); setEmail(""); setSubject(""); setMessage(""); setHasDraft(false);
+    toast({ title: "Local draft deleted" });
   };
 
   return (
@@ -61,13 +71,13 @@ const Contact = () => {
           >
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary rounded-full px-4 py-1.5 text-sm font-medium mb-6">
               <MessageCircle className="w-4 h-4" />
-              We're here to help
+              Draft only · not sent
             </div>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-extrabold text-foreground mb-4 tracking-tight">
               Get in <span className="text-gradient-accent">Touch</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-lg mx-auto">
-              Have a question, feedback, or need support? Our team is ready to assist you.
+              Write a message and keep it as a draft on this device. This form does not send anything.
             </p>
           </motion.div>
         </div>
@@ -78,7 +88,7 @@ const Contact = () => {
         <div className="grid sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
           {[
             { icon: Mail, label: "Email Us", value: "hello@ibloov.com", color: "bg-primary/10 text-primary" },
-            { icon: Clock, label: "Response Time", value: "Within 24 hours", color: "bg-accent/10 text-accent-foreground" },
+            { icon: Clock, label: "This form", value: "Saves a local draft only", color: "bg-accent/10 text-accent-foreground" },
             { icon: Globe, label: "Based in", value: "Lagos, Nigeria", color: "bg-primary/10 text-primary" },
           ].map((item, i) => (
             <motion.div
@@ -137,17 +147,20 @@ const Contact = () => {
                 </div>
               </motion.div>
             )}
-            <h2 className="text-2xl font-bold text-foreground mb-1">Send us a message</h2>
-            <p className="text-muted-foreground mb-6 text-sm">Fill in the form and we'll respond as soon as possible.</p>
+            <h2 className="text-2xl font-bold text-foreground mb-1">Draft a message</h2>
+            <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-relaxed">
+              <p><span className="font-bold">Local draft only.</span> Nothing on this page is delivered to iBloov or to a host. The draft stays in this browser.</p>
+              <Link to="/world/inbox" className="mt-1 inline-block font-bold text-primary underline underline-offset-2">Start a preview host conversation in the inbox</Link>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
-                  <Input id="name" placeholder="Your name" required className="rounded-xl" />
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="rounded-xl" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" placeholder="you@example.com" required className="rounded-xl" />
+                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="rounded-xl" />
                 </div>
               </div>
               <div className="space-y-2">
@@ -173,9 +186,10 @@ const Contact = () => {
                   className="rounded-xl"
                 />
               </div>
-              <Button type="submit" className="rounded-full px-8" disabled={loading}>
-                {loading ? "Sending..." : "Send Message"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" className="rounded-full px-8">Save local draft</Button>
+                {hasDraft && <Button type="button" variant="ghost" className="rounded-full" onClick={clearDraft}>Delete draft</Button>}
+              </div>
             </form>
           </motion.div>
 

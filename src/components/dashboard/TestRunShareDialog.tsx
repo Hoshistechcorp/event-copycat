@@ -58,7 +58,7 @@ const TestRunShareDialog = ({ open, onOpenChange, event }: TestRunShareDialogPro
             <FlaskConical className="h-4 w-4 text-amber-600" /> Share your Test Run
           </DialogTitle>
           <DialogDescription>
-            Send the link to friends and your audience. Only people with the link see this event.
+            Interest only: people RSVP, no payment is taken and nothing is guaranteed. The event is unlisted, but anyone with the link can open it.
           </DialogDescription>
         </DialogHeader>
 

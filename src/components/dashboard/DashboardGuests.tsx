@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Loader2, Download, Users, Send, Plus, Trash2, Copy, ScanLine, Search, Mail } from "lucide-react";
+import { Loader2, Download, Users, Send, Plus, Trash2, Copy, ScanLine, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
@@ -140,10 +140,14 @@ const DashboardGuests = () => {
     setInvites((xs) => xs.filter((x) => x.id !== id));
   };
 
-  const copyInviteLink = (token: string) => {
+  const copyInviteLink = async (token: string) => {
     const url = `${window.location.origin}/rsvp/${token}`;
-    navigator.clipboard.writeText(url);
-    toast({ title: "Invite link copied", description: url });
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Invitation link copied", description: "Paste it into your own message to the guest. Nothing is sent from here." });
+    } catch {
+      toast({ title: "Could not copy", description: url, variant: "destructive" });
+    }
   };
 
   const exportInvitesCsv = () => {
@@ -299,13 +303,8 @@ const DashboardGuests = () => {
                       <TableCell>{statusBadge(r?.status || "pending")}</TableCell>
                       <TableCell className="text-xs">{r?.plus_ones || 0}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg" title="Copy invite link" onClick={() => copyInviteLink(i.invite_token)}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg" title="Copy invitation link" aria-label="Copy invitation link" onClick={() => copyInviteLink(i.invite_token)}>
                           <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg" title="Email invite" asChild>
-                          <a href={`mailto:${i.email}?subject=${encodeURIComponent("You're invited: " + (event?.title || ""))}&body=${encodeURIComponent(`Please RSVP: ${window.location.origin}/rsvp/${i.invite_token}`)}`}>
-                            <Mail className="h-3.5 w-3.5" />
-                          </a>
                         </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-destructive" title="Remove" onClick={() => removeInvite(i.id)}>
                           <Trash2 className="h-3.5 w-3.5" />

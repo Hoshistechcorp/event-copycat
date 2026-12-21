@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,14 +21,6 @@ import ProfileReadMe from "@/components/profile/ProfileReadMe";
 
 type AccountType = "attendee" | "host";
 type Tab = "account" | "notifications" | "privacy" | "readme";
-
-export interface BankAccount {
-  id: string;
-  bank_name: string;
-  account_name: string;
-  account_number: string;
-  is_default: boolean;
-}
 
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "account", label: "Account", icon: <User className="h-4 w-4" /> },
@@ -78,39 +70,28 @@ const Profile = () => {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [hasPin, setHasPin] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     const fetchProfile = async () => {
       const { data } = await supabase
         .from("profiles")
-        .select("display_name, avatar_url, withdrawal_pin")
+        .select("display_name, avatar_url")
         .eq("user_id", user.id)
         .single();
 
       if (data) {
         setDisplayName(data.display_name || "");
         setAvatarUrl(data.avatar_url);
-        setHasPin(!!data.withdrawal_pin);
       }
       setAccountType(user.user_metadata?.account_type || "attendee");
       setLoadingProfile(false);
     };
 
-    const fetchBankAccounts = async () => {
-      const { data } = await supabase
-        .from("bank_accounts")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true });
-      if (data) setBankAccounts(data);
-    };
-
     fetchProfile();
-    fetchBankAccounts();
   }, [user]);
+
+  if (!authLoading && !user) return <Navigate to="/signin" replace />;
 
   if (authLoading || loadingProfile) {
     return (
@@ -120,10 +101,7 @@ const Profile = () => {
     );
   }
 
-  if (!user) {
-    navigate("/signin");
-    return null;
-  }
+  if (!user) return null;
 
   const isHost = accountType === "host";
 
@@ -283,11 +261,7 @@ const Profile = () => {
               <ProfileCurrency />
 
               {isHost && (
-                <ProfileBankAccounts
-                  user={user}
-                  bankAccounts={bankAccounts}
-                  setBankAccounts={setBankAccounts}
-                />
+                <ProfileBankAccounts />
               )}
             </>
           )}
@@ -300,7 +274,7 @@ const Profile = () => {
             <>
               <ProfileSecurity user={user} />
               {isHost && (
-                <ProfileWithdrawalPin user={user} hasPin={hasPin} setHasPin={setHasPin} />
+                <ProfileWithdrawalPin />
               )}
               <Card className="rounded-2xl border-destructive/20">
                 <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

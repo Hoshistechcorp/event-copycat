@@ -89,6 +89,9 @@ const Navbar = () => {
             <a href="/sponsorships" className={navLinkClass(location.pathname.startsWith("/sponsorships"))}>
               Sponsorships
             </a>
+            <a href="/world/guide" className={navLinkClass(location.pathname.startsWith("/world"))}>
+              Guide
+            </a>
             {isHost ? (
               <a href="/dashboard" className={navLinkClass(location.pathname === "/dashboard")}>
                 Dashboard
@@ -316,6 +319,9 @@ const Navbar = () => {
                 </button>
                 <button onClick={() => handleNavigate("/sponsorships")} className={`w-full text-left ${mobileNavLinkClass(location.pathname.startsWith("/sponsorships"))}`}>
                   <Megaphone className="h-4 w-4 shrink-0" /> <span className="truncate">Sponsorships</span>
+                </button>
+                <button onClick={() => handleNavigate("/world/guide")} className={`w-full text-left ${mobileNavLinkClass(location.pathname.startsWith("/world"))}`}>
+                  <LayoutDashboard className="h-4 w-4 shrink-0" /> <span className="truncate">New feature guide</span>
                 </button>
                 <button onClick={handleCreateEvents} className={`w-full text-left ${mobileNavLinkClass(location.pathname === "/create-event")}`}>
                   <Plus className="h-4 w-4 shrink-0" /> <span className="truncate">Create Events</span>

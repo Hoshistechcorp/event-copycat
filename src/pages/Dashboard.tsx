@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -116,6 +116,13 @@ const Dashboard = () => {
       </div>
 
       <div className="container max-w-6xl px-4 py-6">
+        <nav aria-label="New preview" className="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-1 text-sm md:flex">
+          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">New preview</span>
+          {[["/world/host", "Host"], ["/world/inbox", "Inbox"], ["/world/venues", "Venues"], ["/world/brands", "Brands"], ["/world/guide", "Guide"]].map(([to, label]) => (
+            <Link key={to} to={to} className="font-semibold text-primary hover:underline">{label}</Link>
+          ))}
+        </nav>
+
         {/* Tab navigation */}
         <div className="flex gap-1 mb-8 overflow-x-auto pb-1 scrollbar-none">
           {tabs.map((tab) => (

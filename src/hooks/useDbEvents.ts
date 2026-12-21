@@ -44,7 +44,7 @@ function mapDbToEventItem(db: any): EventItem & {
     time,
     price: priceStr,
     image: db.image_url || "/placeholder.svg",
-    vibing: `${Math.floor(Math.random() * 50 + 20)}+`,
+    vibing: "", // no verified interest count; never synthesise one
     verified: false,
     category: (db.category || "Parties") as any,
     location: (db.venue_address?.split(",").pop()?.trim() || db.venue || "Online") as any,

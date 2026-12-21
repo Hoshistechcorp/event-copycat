@@ -1,11 +1,20 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Download, ExternalLink, Mail } from "lucide-react";
+import { ArrowRight, BookOpen, Download, ExternalLink, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const READ_ME_DOC_URL = "https://docs.google.com/document/d/17sT9oNGtJUG1H1oQEpSbBlkQxrAMov_4crwKg8-r7zc/edit";
 export const READ_ME_PDF_URL = "/guides/ibloov-read-me.pdf";
-const emailLink = `mailto:?subject=${encodeURIComponent("iBloov Read Me — Features & User Stories")}&body=${encodeURIComponent(`Explore iBloov's features, user stories and readiness notes:\n\n${READ_ME_DOC_URL}\n\nThe Google Doc owner may need to grant you access. Ticket checkout currently uses simulated payments.`)}`;
+const emailLink = `mailto:?subject=${encodeURIComponent("iBloov Read Me — Features & User Stories")}&body=${encodeURIComponent(`Explore iBloov's features, user stories and readiness notes:\n\n${READ_ME_DOC_URL}\n\nThe Google Doc owner may need to grant you access. This is the original baseline guide; ticket checkout is disabled in the preview.`)}`;
+
+export function NewGuideLink() {
+  return (
+    <Link to="/world/guide" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border-2 border-primary bg-primary/10 p-4 text-base font-extrabold text-foreground hover:bg-primary/15">
+      <span>New feature guide & phase reports</span>
+      <ArrowRight className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+    </Link>
+  );
+}
 
 export function ReadMeActions() {
   return (
@@ -20,9 +29,12 @@ export function ReadMeActions() {
 export default function ProfileReadMe() {
   return (
     <Card className="rounded-2xl border-border">
-      <CardHeader><CardTitle className="flex items-center gap-2 text-base"><BookOpen className="h-5 w-5 text-primary" />Read Me</CardTitle><p className="text-sm text-muted-foreground">Your guide to iBloov: 84 user stories, 14 feature modules, and clear notes on what is simulated.</p></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2 text-base"><BookOpen className="h-5 w-5 text-primary" />Read Me</CardTitle><p className="text-sm text-muted-foreground">Start with the new guide. The original baseline guide is kept below for reference.</p></CardHeader>
       <CardContent className="space-y-4">
-        <Button asChild variant="secondary" className="w-full min-h-11 rounded-xl"><Link to="/read-me">Read the feature guide</Link></Button>
+        <NewGuideLink />
+        <p className="pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Original baseline guide</p>
+        <p className="text-sm text-muted-foreground">84 user stories and 14 feature modules as first reviewed. Some items it describes are now disabled.</p>
+        <Button asChild variant="secondary" className="w-full min-h-11 rounded-xl"><Link to="/read-me">Read the original baseline guide</Link></Button>
         <ReadMeActions />
         <p className="text-xs leading-relaxed text-muted-foreground">Email opens a draft in your email app; it does not send automatically. Google Doc access is controlled by its owner.</p>
       </CardContent>

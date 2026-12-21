@@ -333,14 +333,6 @@ const Events = () => {
                       </p>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
                         <p className="text-xs text-muted-foreground">by {event.organizer}</p>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <div className="flex -space-x-1">
-                            <div className="w-4 h-4 rounded-full bg-muted-foreground/30" />
-                            <div className="w-4 h-4 rounded-full bg-muted-foreground/20" />
-                            <div className="w-4 h-4 rounded-full bg-muted-foreground/15" />
-                          </div>
-                          <span>{event.vibing} vibing</span>
-                        </div>
                       </div>
                     </div>
                   </motion.div>

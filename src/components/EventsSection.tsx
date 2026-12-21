@@ -225,14 +225,6 @@ const EventsSection = () => {
                   <h3 className="text-lg font-bold text-card-foreground">{event.title}</h3>
                   <p className="text-sm text-muted-foreground mt-1">by {event.organizer}</p>
                   <div className="flex items-center justify-between mt-4">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <div className="flex -space-x-1.5">
-                        <div className="w-5 h-5 rounded-full bg-muted-foreground/30" />
-                        <div className="w-5 h-5 rounded-full bg-muted-foreground/20" />
-                        <div className="w-5 h-5 rounded-full bg-muted-foreground/15" />
-                      </div>
-                      <span>{event.vibing} vibing</span>
-                    </div>
                     <div className="w-2 h-2 rounded-full bg-primary/50" />
                   </div>
                 </div>
