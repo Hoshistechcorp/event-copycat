@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Megaphone, Plus, Building2 } from "lucide-react";
 import { useMyListings, useMyOffers, useUpdateOfferStatus } from "@/hooks/useSponsorships";
+import OfferMatchNote from "@/components/dashboard/OfferMatchNote";
+import { useOfferMatches } from "@/hooks/useSponsorships";
+import { canAcceptOffer } from "@/lib/offerMatch";
 import { useMyBrand } from "@/hooks/useBrands";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useState } from "react";
@@ -25,6 +28,9 @@ const DashboardSponsorships = () => {
   const { data: brand } = useMyBrand();
   const create = useCreateListing();
   const update = useUpdateOfferStatus();
+  const { data: matches = [] } = useOfferMatches();
+  const matchFor = (offerId: string) => matches.find((m) => m.offer_id === offerId) ?? null;
+  const listingTitle = (listingId: string | null) => listings.find((l) => l.id === listingId)?.title;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({ title: "", description: "", event_type: "", asking_amount: 1000, currency: "USD", audience_size: 100, perks: "", country: "", city: "" });
 
@@ -85,24 +91,35 @@ const DashboardSponsorships = () => {
           <p className="text-sm text-muted-foreground">No offers yet.</p>
         ) : (
           <div className="space-y-2">
-            {offers.map((o) => (
-              <Card key={o.id} className="rounded-2xl"><CardContent className="p-4 flex flex-wrap justify-between gap-3 items-center">
-                <div>
-                  <div className="font-bold text-sm">{formatPrice(String(o.amount))} <span className="text-xs text-muted-foreground">({o.currency})</span></div>
-                  <div className="text-xs text-muted-foreground line-clamp-1">{o.message}</div>
-                  <Badge variant={o.status === "accepted" ? "default" : "secondary"} className="text-[10px] mt-1">{o.status}</Badge>
-                </div>
-                {o.host_id === user?.id && o.status === "pending" && (
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={() => update.mutate({ id: o.id, status: "accepted" })}>Accept</Button>
-                    <Button size="sm" variant="outline" onClick={() => update.mutate({ id: o.id, status: "declined" })}>Decline</Button>
+            {offers.map((o) => {
+              const match = matchFor(o.id);
+              const isOfferHost = o.host_id === user?.id;
+              return (
+                <Card key={o.id} className="rounded-2xl"><CardContent className="p-4 space-y-3">
+                  <div className="flex flex-wrap justify-between gap-3 items-center">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm">{formatPrice(String(o.amount))} <span className="text-xs text-muted-foreground">({o.currency})</span></div>
+                      {listingTitle(o.listing_id) && <div className="text-xs text-foreground/80 truncate">For: {listingTitle(o.listing_id)}</div>}
+                      <div className="text-xs text-muted-foreground line-clamp-1">{o.message}</div>
+                      <Badge variant={o.status === "accepted" ? "default" : "secondary"} className="text-[10px] mt-1">{o.status}</Badge>
+                    </div>
+                    {isOfferHost && o.status === "pending" && (
+                      <div className="flex flex-col items-end gap-1">
+                        <div className="flex gap-2">
+                          <Button size="sm" disabled={!canAcceptOffer(match) || update.isPending} onClick={() => update.mutate({ id: o.id, status: "accepted" })}>Accept</Button>
+                          <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: o.id, status: "declined" })}>Decline</Button>
+                        </div>
+                        {!canAcceptOffer(match) && <span className="text-[11px] text-muted-foreground">Review the suggested match first</span>}
+                      </div>
+                    )}
+                    {o.brand_owner_id === user?.id && o.status === "pending" && (
+                      <Button size="sm" variant="outline" onClick={() => update.mutate({ id: o.id, status: "withdrawn" })}>Withdraw</Button>
+                    )}
                   </div>
-                )}
-                {o.brand_owner_id === user?.id && o.status === "pending" && (
-                  <Button size="sm" variant="outline" onClick={() => update.mutate({ id: o.id, status: "withdrawn" })}>Withdraw</Button>
-                )}
-              </CardContent></Card>
-            ))}
+                  <OfferMatchNote offerId={o.id} match={match} canReview={isOfferHost} canScore={o.status === "pending" && !!o.listing_id} />
+                </CardContent></Card>
+              );
+            })}
           </div>
         )}
       </section>

@@ -762,6 +762,57 @@ export type Database = {
         }
         Relationships: []
       }
+      sponsorship_offer_matches: {
+        Row: {
+          brand_owner_id: string
+          created_at: string
+          host_id: string
+          id: string
+          model: string
+          offer_id: string
+          reason: string
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          score: number
+        }
+        ComputedFields: never
+        Insert: {
+          brand_owner_id: string
+          created_at?: string
+          host_id: string
+          id?: string
+          model: string
+          offer_id: string
+          reason: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score: number
+        }
+        Update: {
+          brand_owner_id?: string
+          created_at?: string
+          host_id?: string
+          id?: string
+          model?: string
+          offer_id?: string
+          reason?: string
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsorship_offer_matches_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: true
+            referencedRelation: "sponsorship_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sponsorship_offers: {
         Row: {
           amount: number

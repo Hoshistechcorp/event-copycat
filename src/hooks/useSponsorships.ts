@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { OfferMatch } from "@/lib/offerMatch";
 
 export interface SponsorshipListing {
   id: string;
@@ -112,7 +113,65 @@ export const useCreateOffer = () => {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-offers"] }),
+    onSuccess: (offer) => {
+      qc.invalidateQueries({ queryKey: ["my-offers"] });
+      // Score in the background: the offer is already sent, and a failed score can be retried from the dashboard.
+      requestOfferScore(offer.id)
+        .catch(() => undefined)
+        .finally(() => qc.invalidateQueries({ queryKey: ["offer-matches"] }));
+    },
+  });
+};
+
+const MATCH_COLUMNS = "id, offer_id, score, reason, review_status, reviewed_at, created_at";
+
+const requestOfferScore = async (offerId: string) => {
+  const { data, error } = await supabase.functions.invoke("score-sponsor-offer", { body: { offer_id: offerId } });
+  if (error) {
+    let message = "The offer could not be scored. Try again later.";
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (typeof body?.error === "string") message = body.error;
+    } catch { /* keep the default message */ }
+    throw new Error(message);
+  }
+  return data?.match as OfferMatch;
+};
+
+export const useOfferMatches = () => {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["offer-matches", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("sponsorship_offer_matches").select(MATCH_COLUMNS);
+      if (error) throw error;
+      return data as OfferMatch[];
+    },
+  });
+};
+
+export const useScoreOffer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: requestOfferScore,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["offer-matches"] }),
+  });
+};
+
+export const useReviewOfferMatch = () => {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async ({ id, decision }: { id: string; decision: "confirmed" | "rejected" }) => {
+      if (!user) throw new Error("Sign in required");
+      const { data, error } = await supabase.from("sponsorship_offer_matches")
+        .update({ review_status: decision, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+        .eq("id", id).select("id").single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["offer-matches"] }),
   });
 };
 
