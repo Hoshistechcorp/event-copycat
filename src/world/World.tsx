@@ -28,10 +28,12 @@ import { City } from './Cities'
 import { directory } from './CityData'
 import type { KiaContext, PreviewStore, PreviewEvent } from './KiaContext'
 import './world.css'
-import { Orbit, GuideChat, Panel, EngineerGuide } from './Kia'
+import { Orbit, GuideChat, EngineerGuide } from './Kia'
 import './growth.css'
 import './aura.css'
 import Tours, { TourButton } from './Tours'
+import MenuPanel from './MenuPanel'
+import { pageTitle } from './MenuIndex'
 import { guideByPage } from './TourData'
 const PrivateEvents = lazy(() => import('./PrivateEvents'))
 const AuraLink = lazy(() => import('./AuraLink'))
@@ -63,32 +65,6 @@ const roles = [
   ['door', 'Check in guests', 'door'],
 ]
 const Agents = lazy(() => import('./Agents'))
-const pages = [
-  ['Find events', 'discover'],
-  ['My tickets', 'tickets'],
-  ['AuraLink & RSVPs', 'aura'],
-  ['Private events', 'private'],
-  ['AI agents', 'agents'],
-  ['Welcome videos', 'tours'],
-  ['Venues & experiences', 'venues'],
-  ['Plan an event', 'create'],
-  ['Host dashboard', 'host'],
-  ['Sponsor marketplace', 'sponsors'],
-  ['Publish offers', 'sponsor-studio'],
-  ['Creator verification', 'verification'],
-  ['Promoter performance', 'performance'],
-  ['Events to promote', 'promote'],
-  ['Sponsor inbox', 'offers'],
-  ['Messages', 'inbox'],
-  ['Event room', 'room'],
-  ['After the event', 'after'],
-  ['Alerts', 'preferences'],
-  ['Guide & reports', 'guide'],
-  ['Engineer guide', 'integrations'],
-  ['Ticket service', 'engine'],
-  ['Server inbox', 'messages'],
-  ['Partner service', 'partners'],
-]
 const initialCity = () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const exact = places.find((p) => p[3] === zone)
@@ -230,7 +206,7 @@ function Shell({
       door: 'door',
     }
     if (routeRole[p]) setRole(routeRole[p])
-    else if (['inbox', 'after', 'room'].includes(p) && !['guest', 'host'].includes(role)) setRole('guest')
+    else if (['inbox', 'after', 'room'].includes(p)) setRole(role === 'host' ? 'host' : 'guest')
     go('/world/' + p)
   }
   const ctx = {
@@ -259,13 +235,23 @@ function Shell({
     open(false)
     ask(false)
     document.title =
-      (page === 'home'
-        ? 'Find your people'
-        : pages.find((p) => p[1] === page)?.[0] || page[0]?.toUpperCase() + page.slice(1)) +
+      (page === 'home' ? 'Find your people' : pageTitle(page) || page[0]?.toUpperCase() + page.slice(1)) +
       ' | iBloov Events'
   }, [pathname, search, page])
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !e.shiftKey &&
+        !e.altKey &&
+        !e.isComposing
+      ) {
+        if (document.querySelector('dialog[open]')) return
+        e.preventDefault()
+        open(true)
+        return
+      }
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
         open(false)
         ask(false)
@@ -352,7 +338,7 @@ function Shell({
         className="ew-skip"
         href="#content"
         onClick={(ev) => {
-          if (page === 'private' && hash) {
+          if ((page === 'private' || page === 'agents') && hash) {
             ev.preventDefault()
             document.getElementById('content')?.focus()
           }
@@ -372,7 +358,6 @@ function Shell({
               ['Venues', 'venues'],
               ['Host', 'host'],
               ['Sponsors', 'sponsors'],
-              ['Promote', 'promote'],
               ['AI agents', 'agents'],
             ].map(([name, p]) => (
               <button
@@ -412,7 +397,10 @@ function Shell({
             <span>My tickets</span>
           </button>
           <button
-            className="ew-menu"
+            className="ew-menu mn-launch"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+k Meta+k"
+            title="Search menu (Ctrl or ⌘ K)"
             aria-label={menu ? 'Close menu' : 'Open menu'}
             aria-expanded={menu}
             onClick={() => {
@@ -421,55 +409,11 @@ function Shell({
             }}
           >
             {menu ? <X /> : <Menu />}
+            <span>Menu</span>
           </button>
         </div>
       </header>
-      {menu && (
-        <Panel label="Navigation" close={() => open(false)} styleName="ew-pop kc-nav">
-          <section>
-            <div className="ew-row">
-              <b>Choose your path</b>
-              <button aria-label="Close navigation" onClick={() => open(false)}>
-                <X />
-              </button>
-            </div>
-            <div className="ew-path">
-              {roles.map(([key, label, p]) => (
-                <button
-                  key={p}
-                  aria-pressed={role === key}
-                  onClick={() => {
-                    setRole(key)
-                    go('/world/' + p)
-                  }}
-                >
-                  {label} ↗
-                </button>
-              ))}
-            </div>
-            <div className="kc-menurow">
-              <City ctx={ctx} />
-              <button className="ew-text" onClick={() => openKia('welcome')}>
-                <Play size={16} />
-                Quick tour
-              </button>
-            </div>
-            <div className="ew-path">
-              {pages.map(([name, p]) => (
-                <button key={p} onClick={() => visitPage(p)}>
-                  {name}
-                </button>
-              ))}
-            </div>
-            <div className="ew-row">
-              <Link to={session ? '/profile?tab=readme' : '/signin'}>
-                {session ? 'Profile & Read Me' : 'Sign in'}
-              </Link>
-              <Link to="/events">Original listings ↗</Link>
-            </div>
-          </section>
-        </Panel>
-      )}
+      {menu && <MenuPanel ctx={ctx} close={() => open(false)} />}
       {help && (
         <GuideChat
           ctx={
@@ -565,18 +509,9 @@ function Shell({
           </div>
           <div className="ew-footlinks">
             <Link to="/world/agents">AI agents ↗</Link>
-            {roles.map(([r, n, p]) => (
-              <button
-                key={r}
-                onClick={() => {
-                  setRole(r)
-                  go('/world/' + p)
-                }}
-              >
-                {n}
-              </button>
-            ))}
-            <Link to="/dashboard">Original dashboard</Link>
+            <button onClick={() => open(true)}>
+              <Search size={16} /> Search all pages
+            </button>
             <Link to="/events">Original events</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>
