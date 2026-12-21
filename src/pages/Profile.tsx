@@ -9,7 +9,7 @@ import Footer from "@/components/Footer";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowLeft, User, Camera, Bell, Shield, LogOut } from "lucide-react";
+import { Loader2, ArrowLeft, User, Camera, Bell, Shield, LogOut, BookOpen } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ProfileEditSection from "@/components/profile/ProfileEditSection";
 import ProfileBankAccounts from "@/components/profile/ProfileBankAccounts";
@@ -17,9 +17,10 @@ import ProfileWithdrawalPin from "@/components/profile/ProfileWithdrawalPin";
 import ProfileSecurity from "@/components/profile/ProfileSecurity";
 import ProfileNotifications from "@/components/profile/ProfileNotifications";
 import ProfileCurrency from "@/components/profile/ProfileCurrency";
+import ProfileReadMe from "@/components/profile/ProfileReadMe";
 
 type AccountType = "attendee" | "host";
-type Tab = "account" | "notifications" | "privacy";
+type Tab = "account" | "notifications" | "privacy" | "readme";
 
 export interface BankAccount {
   id: string;
@@ -33,6 +34,7 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "account", label: "Account", icon: <User className="h-4 w-4" /> },
   { key: "notifications", label: "Notifications", icon: <Bell className="h-4 w-4" /> },
   { key: "privacy", label: "Privacy", icon: <Shield className="h-4 w-4" /> },
+  { key: "readme", label: "Read Me", icon: <BookOpen className="h-4 w-4" /> },
 ];
 
 const Profile = () => {
@@ -44,7 +46,9 @@ const Profile = () => {
   const tabParam = params.get("tab");
   // Map "settings" alias → privacy tab so /profile?tab=settings works.
   const initialTab: Tab =
-    tabParam === "notifications"
+    tabParam === "readme"
+      ? "readme"
+      : tabParam === "notifications"
       ? "notifications"
       : tabParam === "privacy" || tabParam === "settings" || tabParam === "security"
       ? "privacy"
@@ -55,6 +59,7 @@ const Profile = () => {
     const t = params.get("tab");
     if (!t) return;
     if (t === "notifications") setActiveTab("notifications");
+    else if (t === "readme") setActiveTab("readme");
     else if (t === "privacy" || t === "settings" || t === "security") setActiveTab("privacy");
     else if (t === "account") setActiveTab("account");
   }, [params]);
@@ -288,6 +293,8 @@ const Profile = () => {
           )}
 
           {activeTab === "notifications" && <ProfileNotifications />}
+
+          {activeTab === "readme" && <ProfileReadMe />}
 
           {activeTab === "privacy" && (
             <>

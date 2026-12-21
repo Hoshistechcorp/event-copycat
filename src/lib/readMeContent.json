@@ -1,0 +1,559 @@
+{
+  "title": "iBloov Read Me",
+  "subtitle": "User stories, features & functions",
+  "version": "21 December 2026",
+  "summary": "A global event discovery, creation, planning and ticketing experience for attendees, event hosts, vendors and brands.",
+  "modules": [
+    {
+      "title": "Account, profile & settings",
+      "audience": "Attendees and hosts",
+      "route": "/signup \u00b7 /signin \u00b7 /profile",
+      "note": "Account actions are present in code; hosted sign-in provider settings were not audited. Notification switches are temporary screen state, not saved preferences.",
+      "items": [
+        {
+          "id": "US-001",
+          "story": "As a visitor, I want to choose an attendee or host account so my experience matches my role.",
+          "function": "Registration collects display name, email, password and account type; the screen asks users to verify their email."
+        },
+        {
+          "id": "US-002",
+          "story": "As a member, I want to sign in or recover my password so I can access my account.",
+          "function": "Email/password sign-in, Google sign-in control, forgotten-password and reset-password screens."
+        },
+        {
+          "id": "US-003",
+          "story": "As a member, I want to edit my name and picture so people recognize me.",
+          "function": "Profile name saving and avatar image upload; email is displayed read-only."
+        },
+        {
+          "id": "US-004",
+          "story": "As a member, I want to find settings quickly so I can manage my account on a phone.",
+          "function": "Account, Notifications and Privacy sections; /profile?tab=settings opens Privacy."
+        },
+        {
+          "id": "US-005",
+          "story": "As a member, I want to change my password and sign out so I can protect my account.",
+          "function": "Password update with confirmation, and sign-out action."
+        },
+        {
+          "id": "US-006",
+          "story": "As a host, I want to manage bank details and a withdrawal PIN so I can prepare payout requests.",
+          "function": "Add/remove/default bank account controls and exactly four-digit PIN setup with confirmation."
+        }
+      ]
+    },
+    {
+      "title": "Navigation, discovery & currency",
+      "audience": "Visitors and attendees",
+      "route": "/ \u00b7 /events",
+      "note": "Discovery mixes sample events with database-backed public published events. Display exchange rates are fixed in code, not live market rates.",
+      "items": [
+        {
+          "id": "US-007",
+          "story": "As a visitor, I want a mobile menu and search so I can find events without cramped navigation.",
+          "function": "Mobile menu contains search, navigation and user shortcuts; mobile bottom navigation provides main destinations."
+        },
+        {
+          "id": "US-008",
+          "story": "As an attendee, I want to search and filter events so I can find experiences that suit me.",
+          "function": "Event discovery includes search, categories, location and date filters, event cards and load-more browsing."
+        },
+        {
+          "id": "US-009",
+          "story": "As an attendee, I want to inspect an event before deciding so I understand the experience.",
+          "function": "Detail screens show description, date/time, venue, ticket tiers, lineup and share action."
+        },
+        {
+          "id": "US-010",
+          "story": "As a member, I want prices in a familiar currency so I can compare costs.",
+          "function": "Display currency selector includes USD, EUR, GBP, CAD, AUD, JPY, AED, INR, ZAR, BRL, GHS, KES and NGN."
+        },
+        {
+          "id": "US-011",
+          "story": "As a visitor, I want to find help and legal information so I understand the service.",
+          "function": "About, Contact, FAQ, Privacy Policy and Terms pages are available."
+        },
+        {
+          "id": "US-012",
+          "story": "As an attendee, I want an event link I can send to friends so we can attend together.",
+          "function": "Event detail sharing copies the current event link."
+        }
+      ]
+    },
+    {
+      "title": "Create events & control access",
+      "audience": "Event creators",
+      "route": "/create-event",
+      "note": "Creation contains the expanded options below. Edit Event currently exposes a smaller field set; do not assume every creation option can be edited later.",
+      "items": [
+        {
+          "id": "US-013",
+          "story": "As a creator, I want to name and describe my event so guests understand what I am organizing.",
+          "function": "Stepped creation accepts title, category, description, cover image and optional performers."
+        },
+        {
+          "id": "US-014",
+          "story": "As a creator, I want to set dates and location so guests know when and where to join.",
+          "function": "Start/end times; in-person, online and hybrid formats with venue/address or online link."
+        },
+        {
+          "id": "US-015",
+          "story": "As a creator, I want to control visibility so I can run public or intimate events.",
+          "function": "Public, private and unlisted options; optional RSVP and manual or CSV invitation entry."
+        },
+        {
+          "id": "US-016",
+          "story": "As a creator, I want to reveal the location at the right time so I can match my event style.",
+          "function": "Location settings offer immediate reveal, after RSVP, or a chosen number of hours before the event. Server-side secrecy was not audited."
+        },
+        {
+          "id": "US-017",
+          "story": "As a creator, I want free or paid tickets in my currency so I can choose my event model.",
+          "function": "Paid/free setting, currency selection, up to five tiers with name, price, quantity and description."
+        },
+        {
+          "id": "US-018",
+          "story": "As a creator, I want a saved draft so I can finish later.",
+          "function": "Browser-local autosave/resume and Save & continue later; Save as Draft writes an event record accessible from the dashboard."
+        }
+      ]
+    },
+    {
+      "title": "Test Runs & contribution pricing",
+      "audience": "Creators and attendees",
+      "route": "/create-event \u00b7 /events/:id",
+      "note": "Test Run mode is recognized from the [Test Run] title prefix. Contribution records are simulated purchases: no real charge, escrow, automatic refund or remaining-balance collection was found.",
+      "items": [
+        {
+          "id": "US-019",
+          "story": "As a creator, I want to test interest before launch so I can decide whether to run the event.",
+          "function": "Test Run publishes an unlisted version with RSVP support and a shareable event link."
+        },
+        {
+          "id": "US-020",
+          "story": "As a creator, I want to set a holding percentage per tier so I can propose a partial ticket contribution.",
+          "function": "Test-run fee percentage is entered per paid tier; creator preview shows full ticket cost, held-now amount and balance."
+        },
+        {
+          "id": "US-021",
+          "story": "As an attendee, I want to see the full price and contribution percentage so I understand the proposed commitment.",
+          "function": "Public Test Run tiers show ticket cost, percentage and amount due, with checkout entry for paid contributions."
+        },
+        {
+          "id": "US-022",
+          "story": "As an attendee, I want an itemized contribution summary so I know what is recorded now and later.",
+          "function": "Checkout shows full ticket cost, held percentage, per-ticket contribution, quantity, discount, total due and remaining balance."
+        },
+        {
+          "id": "US-023",
+          "story": "As an attendee, I want refund terms before agreeing so I can judge the risk.",
+          "function": "Public Test Run notice and refund modal; checkout can display creator-authored refund_policy, otherwise fallback terms."
+        },
+        {
+          "id": "US-024",
+          "story": "As a creator, I want to turn a Test Run into a live event so interest can lead to a launch.",
+          "function": "Dashboard supports promote-to-live and switch-to-Test-Run actions; pricing should be reviewed after a mode change."
+        }
+      ]
+    },
+    {
+      "title": "Ticket checkout, promos & ticket wallet",
+      "audience": "Attendees",
+      "route": "/events/:id \u00b7 /my-tickets \u00b7 /my-tickets/:ticketId",
+      "note": "Checkout directly writes completed ticket_purchases. It does not collect payment details or call a payment provider. Amounts and promo usage are calculated client-side; production payment enforcement needs additional work.",
+      "items": [
+        {
+          "id": "US-025",
+          "story": "As an attendee, I want to select a tier and quantity so I can obtain suitable tickets.",
+          "function": "Checkout accepts buyer name/email and quantity; sign-in is required to create a ticket purchase record."
+        },
+        {
+          "id": "US-026",
+          "story": "As an attendee, I want to apply a promo code so I can use an available discount.",
+          "function": "Code lookup checks active status, expiry and maximum usage; percent and fixed-per-ticket discounts are supported."
+        },
+        {
+          "id": "US-027",
+          "story": "As an attendee, I want clear totals so I can review my order before confirming.",
+          "function": "Summary includes subtotal, applied promo details, remaining code uses where capped, discount and final total in event currency."
+        },
+        {
+          "id": "US-028",
+          "story": "As an attendee, I want confirmation and a ticket record so I can return to my booking.",
+          "function": "Successful simulated checkout writes a purchase and opens its ticket detail screen."
+        },
+        {
+          "id": "US-029",
+          "story": "As an attendee, I want all my tickets in one place so I can find them at the door.",
+          "function": "My Tickets reads purchases linked to the signed-in buyer and displays event/tier information."
+        },
+        {
+          "id": "US-030",
+          "story": "As an attendee, I want a QR ticket and receipt so I can show proof of attendance.",
+          "function": "Ticket detail includes event details, QR payload/token, quantity, pricing and discount information."
+        }
+      ]
+    },
+    {
+      "title": "RSVPs, invitations & private attendance",
+      "audience": "Invitees and hosts",
+      "route": "/rsvp/:token \u00b7 /dashboard?tab=guests",
+      "note": "Invite emailing opens the user's email app; it is not an automatic delivery service. Live access policies and large-export completeness were not audited.",
+      "items": [
+        {
+          "id": "US-031",
+          "story": "As a host, I want to import guests from CSV so I do not have to enter every invitation.",
+          "function": "CSV upload accepts email,name headers and appends valid-looking invite rows; manual add/remove is also available."
+        },
+        {
+          "id": "US-032",
+          "story": "As an invitee, I want my personal invitation link so I can respond to the right event.",
+          "function": "Token-based RSVP invitation page resolves invitation details through a database function."
+        },
+        {
+          "id": "US-033",
+          "story": "As a guest, I want to state my response and extra guests so the host can plan attendance.",
+          "function": "RSVP dialog records response status, attendee identity and plus-ones."
+        },
+        {
+          "id": "US-034",
+          "story": "As a host, I want a guest dashboard so I can view invitation and RSVP progress.",
+          "function": "Select an owned event; inspect invited/responded/going/maybe and extra-guest statistics."
+        },
+        {
+          "id": "US-035",
+          "story": "As a host, I want to search and manage invitations so I can maintain my guest list.",
+          "function": "Invite/RSVP tabs, search and status filters, add/remove invitation actions, copy invite link and email action."
+        },
+        {
+          "id": "US-036",
+          "story": "As a host, I want guest exports so I can coordinate event operations.",
+          "function": "Separate CSV export actions for invitations and RSVPs."
+        }
+      ]
+    },
+    {
+      "title": "QR check-in & entry operations",
+      "audience": "Event hosts",
+      "route": "/checkin/:eventId",
+      "note": "Host ownership checks are present in the screen. Camera permission, live security policies, simultaneous scans and per-person handling of multi-quantity purchases were not audited.",
+      "items": [
+        {
+          "id": "US-037",
+          "story": "As a host, I want to check in only my event so unrelated tickets cannot be accepted.",
+          "function": "Check-in screen loads the event and rejects non-owner access in its client flow."
+        },
+        {
+          "id": "US-038",
+          "story": "As a host, I want to scan ticket QR codes so entry is faster.",
+          "function": "Camera scanner uses html5-qrcode and reads the app ticket payload."
+        },
+        {
+          "id": "US-039",
+          "story": "As a host, I want a manual fallback so I can handle camera problems.",
+          "function": "Paste/token input provides an alternate verification path."
+        },
+        {
+          "id": "US-040",
+          "story": "As a host, I want invalid or wrong-event tickets rejected so entry remains controlled.",
+          "function": "Token lookup checks database ticket records and matching event before an update."
+        },
+        {
+          "id": "US-041",
+          "story": "As a host, I want duplicate warnings so one purchase cannot be reused unnoticed.",
+          "function": "Already-checked-in records produce a duplicate result instead of a fresh check-in."
+        },
+        {
+          "id": "US-042",
+          "story": "As a host, I want entry counts so I can monitor attendance.",
+          "function": "Successful validation writes checked_in_at; the screen shows checked-in/sold/duplicate statistics."
+        }
+      ]
+    },
+    {
+      "title": "Dashboard, event management & reporting",
+      "audience": "Hosts and members",
+      "route": "/dashboard",
+      "note": "Dashboard calculations and CSV exports are present; full data accuracy, mixed-currency accounting and pagination at scale were not audited.",
+      "items": [
+        {
+          "id": "US-043",
+          "story": "As a member, I want a useful dashboard home so I can pick up where I left off.",
+          "function": "Overview includes upcoming events, quick actions and available pinned products."
+        },
+        {
+          "id": "US-044",
+          "story": "As a host, I want drafts, Test Runs and live events clearly separated so I can manage each correctly.",
+          "function": "My Events offers All, Drafts, Test Runs and Live buckets with status-specific actions."
+        },
+        {
+          "id": "US-045",
+          "story": "As a host, I want to resume, publish, edit or delete events so I can manage the lifecycle.",
+          "function": "Draft resume/publish, event edit, deletion confirmation, guest and check-in shortcuts."
+        },
+        {
+          "id": "US-046",
+          "story": "As a host, I want a Test Run share card so I can recruit early interest.",
+          "function": "Share dialog includes copy link, native device sharing where available and an email compose link."
+        },
+        {
+          "id": "US-047",
+          "story": "As a host, I want sales and attendance reports so I can understand performance.",
+          "function": "Overview and analytics show sales/revenue charts, category breakdowns, period controls and CSV reporting."
+        },
+        {
+          "id": "US-048",
+          "story": "As a host, I want promotion options so I can increase event exposure.",
+          "function": "Promotions screen records placement plans and displays existing promotions; no real promotion payment integration was verified."
+        }
+      ]
+    },
+    {
+      "title": "Bloov Create, planning & timelines",
+      "audience": "Event planners and creators",
+      "route": "/bloov-create \u00b7 /bloov-create/wizard \u00b7 /event-planner \u00b7 /events/:id/timeline",
+      "note": "Vendor recommendations and timeline generation are rule-based in the reviewed code; these are not verified generative-AI services.",
+      "items": [
+        {
+          "id": "US-049",
+          "story": "As a planner, I want event ideas so I can start with a useful concept.",
+          "function": "Bloov Create presents event ideas, audience/location estimates, tags and planning entry points."
+        },
+        {
+          "id": "US-050",
+          "story": "As a planner, I want to specify event type, guests and budget so my plan fits my needs.",
+          "function": "Planning screens collect a title, event type, date, city, guest count and budget."
+        },
+        {
+          "id": "US-051",
+          "story": "As a planner, I want recommended vendor categories so I know what services are needed.",
+          "function": "Event-type category rules suggest relevant services with explanatory text."
+        },
+        {
+          "id": "US-052",
+          "story": "As a planner, I want to select vendors so I can assemble an execution plan.",
+          "function": "Vendor selection creates event_vendor_assignments linked to the draft event."
+        },
+        {
+          "id": "US-053",
+          "story": "As a planner, I want to save and resume plans so planning can happen over several sessions.",
+          "function": "Saved plans are listed in Dashboard \u2192 My Plans with edit and delete actions."
+        },
+        {
+          "id": "US-054",
+          "story": "As a host, I want an editable timeline so I can coordinate execution.",
+          "function": "Timeline supports vendor additions/removals, assignment editing, scheduling/status details and cost estimates."
+        }
+      ]
+    },
+    {
+      "title": "Bloov Service, vendors & bookings",
+      "audience": "Customers and vendor owners",
+      "route": "/bloov-service \u00b7 /bloov-service/vendors/:id \u00b7 /bloov-service/packages/:id",
+      "note": "Bookings store requests and status changes. Deposit amounts and recommended payment rails do not prove a payment occurred.",
+      "items": [
+        {
+          "id": "US-055",
+          "story": "As a customer, I want to browse service categories so I can find suitable event professionals.",
+          "function": "Service page includes category chips, featured vendors, categories and experience/package discovery."
+        },
+        {
+          "id": "US-056",
+          "story": "As a customer, I want city, rating and price filters so I can narrow the vendor list.",
+          "function": "Search plus a Filters popover with city, minimum rating and maximum starting price; clear/reset controls."
+        },
+        {
+          "id": "US-057",
+          "story": "As a customer, I want a vendor profile so I can evaluate and contact the provider.",
+          "function": "Business details, portfolio, rating, contact/social links and related packages."
+        },
+        {
+          "id": "US-058",
+          "story": "As a customer, I want a package breakdown so I can evaluate an event blueprint.",
+          "function": "Package detail shows included services and customization inputs for event needs."
+        },
+        {
+          "id": "US-059",
+          "story": "As a customer, I want to request a booking so a vendor can respond.",
+          "function": "Booking dialog stores a request with date, notes, total amount and deposit amount."
+        },
+        {
+          "id": "US-060",
+          "story": "As a vendor owner, I want incoming bookings so I can accept or decline work.",
+          "function": "Dashboard separates outgoing and incoming bookings and supports status updates."
+        }
+      ]
+    },
+    {
+      "title": "Sponsorships, brand deals & support links",
+      "audience": "Hosts, brands and supporters",
+      "route": "/sponsorships \u00b7 /brand/setup \u00b7 /events/:id \u00b7 /contact",
+      "note": "Sponsorship offers are database records, not settled brand payments. Contact form submission is simulated. FlexIt is a coming-soon product page; event support links can point to a creator-provided destination.",
+      "items": [
+        {
+          "id": "US-061",
+          "story": "As a host, I want to mark an event open to sponsorship so potential partners know I welcome enquiries.",
+          "function": "Creation toggle shows an event-page sponsorship/brand-deals section for Test Runs and live events."
+        },
+        {
+          "id": "US-062",
+          "story": "As a sponsor, I want an editable enquiry with event context so I can contact the host efficiently.",
+          "function": "Sponsorship dialog lets users customize a message; Contact receives event title, date, topic, subject and message through URL parameters."
+        },
+        {
+          "id": "US-063",
+          "story": "As a host, I want to publish sponsorship opportunities so brands can discover my offer.",
+          "function": "Listings contain event type, audience, asking amount/currency, location, description and perks."
+        },
+        {
+          "id": "US-064",
+          "story": "As a brand, I want a profile and opportunity filters so I can find relevant events.",
+          "function": "Brand setup/published profiles; opportunity search, location/type/audience filters and sorting."
+        },
+        {
+          "id": "US-065",
+          "story": "As a brand or host, I want to manage offers so I can negotiate partnerships.",
+          "function": "Offer submission includes amount/currency/message; dashboard shows offers and accepted/declined/withdrawn statuses."
+        },
+        {
+          "id": "US-066",
+          "story": "As a creator, I want a support link and QR image so supporters can visit my donation destination.",
+          "function": "FlexIt-labelled donation card opens a supplied link in a new tab; creation includes URL checks and QR image preview/replace/remove and file validation."
+        }
+      ]
+    },
+    {
+      "title": "Video previews & the iBloov Orbit",
+      "audience": "Creators and members",
+      "route": "/create-event \u00b7 /events/:id \u00b7 app launcher",
+      "note": "Video embeds depend on provider availability and permission. Linking an Orbit tile stores a product link; it does not activate a full integration with a coming-soon product.",
+      "items": [
+        {
+          "id": "US-067",
+          "story": "As a creator, I want a video link so I can show guests a preview of the event.",
+          "function": "Optional video URL is stored with the event and previewed during creation."
+        },
+        {
+          "id": "US-068",
+          "story": "As a creator, I want short and alternate video URLs handled so I can use my original link.",
+          "function": "Parser handles YouTube watch/short/shorts/embed/live forms, numeric Vimeo links and Twitch videos."
+        },
+        {
+          "id": "US-069",
+          "story": "As a visitor, I want a playable preview or a clear Watch link so I can view supported media.",
+          "function": "YouTube/Vimeo/Twitch embed paths; TikTok, Instagram, Facebook, X and other links use a Watch action when not embedded."
+        },
+        {
+          "id": "US-070",
+          "story": "As a member, I want a searchable product grid so I can reach iBloov experiences.",
+          "function": "Orbit launcher provides product search, setup/link/unlink and navigation tiles."
+        },
+        {
+          "id": "US-071",
+          "story": "As a member, I want density and pin controls so my shortcuts fit my screen.",
+          "function": "Compact/comfortable density, size-aware tiles, drag reorder and up to three pinned products."
+        },
+        {
+          "id": "US-072",
+          "story": "As a member, I want to know which products are available so I do not confuse previews with full services.",
+          "function": "TribeMint, VibesGigs, FlexIt, SportMate, POV, Spark and KIA Travel currently route to coming-soon screens."
+        }
+      ]
+    },
+    {
+      "title": "Pre-built experiences & customization",
+      "audience": "Experience customers",
+      "route": "/bloov-service/experiences \u00b7 /bloov-service/packages/:id",
+      "note": "City input is present, but the reviewed experience filter does not apply city to results. Guest-size pricing scales upwards from base capacity and is an estimate, not a vendor quote.",
+      "items": [
+        {
+          "id": "US-073",
+          "story": "As a customer, I want experiences separate from vendor hiring so I can choose the right planning path.",
+          "function": "Dedicated pre-built experiences page groups package options by event type."
+        },
+        {
+          "id": "US-074",
+          "story": "As a customer, I want to search event blueprints so I can find a suitable experience.",
+          "function": "Text search, event-type chips, guest-size slider and vibe filtering."
+        },
+        {
+          "id": "US-075",
+          "story": "As a customer, I want to enter any city so I am not restricted to preset places.",
+          "function": "Worldwide city chips and free-text city entry; city filtering needs completion."
+        },
+        {
+          "id": "US-076",
+          "story": "As a customer, I want package inclusions so I know what is provided.",
+          "function": "Package detail lists included services with a visual overview and capacity."
+        },
+        {
+          "id": "US-077",
+          "story": "As a customer, I want guest-count customization so I can estimate a larger event.",
+          "function": "Guest slider computes an adjusted price using max(1, guests/base capacity)."
+        },
+        {
+          "id": "US-078",
+          "story": "As a customer, I want my preferences carried into the request so the provider has context.",
+          "function": "Selected guest size, city and vibe populate booking notes; package ID links the booking to its package title."
+        }
+      ]
+    },
+    {
+      "title": "Wallet, payout requests & payment readiness",
+      "audience": "Event hosts",
+      "route": "/dashboard?tab=wallet \u00b7 /profile",
+      "note": "Financial screens record requests and estimates, not settled funds. The current PIN is stored and compared directly; production-grade PIN protection is still required.",
+      "items": [
+        {
+          "id": "US-079",
+          "story": "As a host, I want to see estimated proceeds so I can understand event earnings.",
+          "function": "Wallet and payout projections apply a 5% platform commission to recorded ticket sales."
+        },
+        {
+          "id": "US-080",
+          "story": "As a host, I want transaction history so I can track sales and withdrawal requests.",
+          "function": "Wallet lists ticket-sale and withdrawal records with filters and status details."
+        },
+        {
+          "id": "US-081",
+          "story": "As a host, I want to choose a bank account so I can prepare a payout request.",
+          "function": "Profile manages bank accounts and wallet allows bank selection for a withdrawal."
+        },
+        {
+          "id": "US-082",
+          "story": "As a host, I want a PIN check so a withdrawal request requires an extra confirmation.",
+          "function": "Four-digit PIN verification and amount/account checks precede a withdrawals insert."
+        },
+        {
+          "id": "US-083",
+          "story": "As a host, I want currency-aware gateway guidance so I know the intended payout rail.",
+          "function": "Routing recommends Paystack for NGN; Flutterwave for GHS/KES/ZAR; Wise for INR/BRL; Stripe Connect for USD/EUR/GBP/CAD/AUD/JPY/AED; Stripe fallback."
+        },
+        {
+          "id": "US-084",
+          "story": "As a host, I want clear payout status so I do not mistake a request for a bank transfer.",
+          "function": "Withdrawal records carry status; real gateway execution, onboarding, webhooks and settlement are not implemented in the reviewed flow."
+        }
+      ]
+    }
+  ],
+  "readiness": [
+    "No real-money ticket charges, escrow, automatic refunds, remaining-balance collection or payout settlement were found in the reviewed checkout/payment-routing code. Test Run refund and escrow wording describes intended terms, not verified financial automation.",
+    "Notification preferences only change local screen state and reset on reload; no email/push delivery or persistence is implemented in that component.",
+    "Contact form shows a delayed success message without sending an enquiry. Its page is the general iBloov contact page, not a verified host-specific inbox.",
+    "Display conversion uses fixed rates and assumes an NGN numeric base; event checkout uses the event currency directly. Mixed-currency financial correctness needs an end-to-end audit.",
+    "Event mapping contains sample/random social-proof counts and default coordinates. Do not treat these as measured attendance or verified venue geography.",
+    "Private/unlisted visibility and timed location settings exist, but database access policies and server-side location secrecy were not reviewed. A hidden label is not evidence of secure access control.",
+    "Edit Event has fewer fields than Create Event. Mode promotion changes title/visibility/RSVP, not a verified settlement or automatic repricing workflow.",
+    "Booking requests, sponsorship offers, withdrawals and promotion records are not proof of provider settlement or service delivery.",
+    "Large lists/exports, concurrent promo redemption/check-in, ticket inventory enforcement, multi-quantity ticket entry and live access policies need production verification.",
+    "This guide is a source-reviewed inventory dated 21 December 2026. It is not a certification that every listed workflow was exercised against live data."
+  ],
+  "journeys": [
+    "Attendee: discover an event \u2192 review details \u2192 sign in \u2192 choose a tier or RSVP \u2192 review promo/totals \u2192 complete simulated checkout \u2192 view QR ticket \u2192 host checks it in.",
+    "Creator: sign in as host \u2192 create event \u2192 set access/location/tickets \u2192 save draft or publish Test Run \u2192 share link \u2192 monitor RSVPs/purchase records \u2192 review pricing and promote to live \u2192 manage entry.",
+    "Private host: create private RSVP event \u2192 import email,name CSV \u2192 copy/email invitation links \u2192 invitees respond \u2192 review/search/export guests \u2192 coordinate attendance.",
+    "Planner: choose concept/type/budget \u2192 select vendors \u2192 save plan \u2192 edit timeline \u2192 request bookings \u2192 manage booking responses.",
+    "Brand: publish brand profile \u2192 browse opportunities \u2192 submit offer \u2192 host accepts/declines; event enquiry can open a prefilled Contact page, but that form currently does not deliver messages."
+  ]
+}

@@ -17,6 +17,7 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import CreateEvent from "./pages/CreateEvent";
 import Profile from "./pages/Profile";
+import ReadMe from "./pages/ReadMe";
 import Dashboard from "./pages/Dashboard";
 import EditEvent from "./pages/EditEvent";
 import About from "./pages/About";
@@ -88,6 +89,7 @@ const App = () => (
             <Route path="/events/:id/timeline" element={<EventTimeline />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/read-me" element={<ReadMe />} />
             <Route path="/my-tickets" element={<MyTickets />} />
             <Route path="/my-tickets/:ticketId" element={<TicketDetail />} />
             <Route path="/rsvp/:token" element={<RsvpInvite />} />
